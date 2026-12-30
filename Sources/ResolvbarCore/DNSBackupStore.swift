@@ -1,4 +1,4 @@
-import ResolvBarHelperShared
+import ResolvbarHelperShared
 import Foundation
 import OSLog
 

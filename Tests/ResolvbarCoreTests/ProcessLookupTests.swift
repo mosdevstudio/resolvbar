@@ -1,7 +1,7 @@
 import Darwin
 import Foundation
 import Testing
-@testable import ResolvBarHelperShared
+@testable import ResolvbarHelperShared
 
 @Suite("ProcessLookup")
 struct ProcessLookupTests {

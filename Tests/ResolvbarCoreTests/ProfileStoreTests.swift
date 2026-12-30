@@ -1,6 +1,7 @@
 import Foundation
 import Testing
-@testable import ResolvBarCore
+@testable import ResolvbarCore
+import ResolvbarHelperShared
 
 @Suite("ProfileStore")
 struct ProfileStoreTests {
@@ -65,5 +66,19 @@ struct ProfileStoreTests {
         let reset = try store.resetToDefaults()
         #expect(reset == DNSProfile.builtInDefaults)
         #expect(store.load() == DNSProfile.builtInDefaults)
+    }
+
+    @Test func presetCatalogEntriesAreValidAndUnique() throws {
+        let allIDs = Set(DNSPresetCatalog.all.map(\.id))
+        #expect(allIDs.count == DNSPresetCatalog.all.count)
+        #expect(DNSPresetCatalog.all.count >= 10)
+
+        for item in DNSPresetCatalog.all {
+            let v4 = try IPAddressValidator.validateServers(item.ipv4Servers)
+            let v6 = try IPAddressValidator.validateServers(item.ipv6Servers)
+            #expect(v4 == item.ipv4Servers)
+            #expect(v6 == item.ipv6Servers)
+            #expect(!item.name.isEmpty)
+        }
     }
 }

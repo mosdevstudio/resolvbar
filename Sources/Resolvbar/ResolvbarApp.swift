@@ -1,9 +1,9 @@
 import AppKit
-import ResolvBarCore
+import ResolvbarCore
 import SwiftUI
 
 @MainActor
-final class ResolvBarAppDelegate: NSObject, NSApplicationDelegate {
+final class ResolvbarAppDelegate: NSObject, NSApplicationDelegate {
     weak var manager: DNSManager?
     private var isTerminating = false
 
@@ -21,8 +21,8 @@ final class ResolvBarAppDelegate: NSObject, NSApplicationDelegate {
 }
 
 @main
-struct ResolvBarApp: App {
-    @NSApplicationDelegateAdaptor(ResolvBarAppDelegate.self) private var appDelegate
+struct ResolvbarApp: App {
+    @NSApplicationDelegateAdaptor(ResolvbarAppDelegate.self) private var appDelegate
     @State private var manager = DNSManager()
 
     var body: some Scene {
@@ -53,7 +53,7 @@ private struct MenuBarLabelView: View {
                     .font(.caption.weight(.medium))
             }
         }
-        .accessibilityLabel("ResolvBar — \(labelText)")
+        .accessibilityLabel("Resolvbar — \(labelText)")
         .help(manager.menuBarTooltip)
     }
 
@@ -99,7 +99,7 @@ private enum MenuBarIconRenderer {
         // DHCP uses a clean native monochrome template globe.
         if state == .dhcp {
             let config = NSImage.SymbolConfiguration(pointSize: 14, weight: .regular)
-            let symbol = NSImage(systemSymbolName: "globe", accessibilityDescription: "ResolvBar DHCP")?
+            let symbol = NSImage(systemSymbolName: "globe", accessibilityDescription: "Resolvbar DHCP")?
                 .withSymbolConfiguration(config) ?? NSImage(size: size)
             symbol.isTemplate = true
             return symbol

@@ -1,6 +1,6 @@
 import Foundation
 
-public enum ResolvBarError: LocalizedError, Sendable, Equatable {
+public enum ResolvbarError: LocalizedError, Sendable, Equatable {
     case invalidIPAddress(String)
     case invalidSearchDomain(String)
     case invalidServiceID(String)

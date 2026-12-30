@@ -1,11 +1,12 @@
-import ResolvBarCore
-import ResolvBarHelperShared
+import ResolvbarCore
+import ResolvbarHelperShared
 import SwiftUI
 
 struct ProfilesSettingsView: View {
     @Bindable var manager: DNSManager
     @State private var editingProfile: DNSProfile?
     @State private var isAddingNew = false
+    @State private var isShowingCatalog = false
     @State private var selectedID: UUID?
 
     var body: some View {
@@ -16,6 +17,13 @@ struct ProfilesSettingsView: View {
                 Spacer()
                 Button(L10n.tr("Reset Defaults", fr: "Réinitialiser")) {
                     manager.resetBuiltInProfiles()
+                }
+                .controlSize(.small)
+
+                Button {
+                    isShowingCatalog = true
+                } label: {
+                    Label(L10n.tr("Preset Catalog", fr: "Catalogue"), systemImage: "square.grid.2x2")
                 }
                 .controlSize(.small)
 
@@ -94,6 +102,9 @@ struct ProfilesSettingsView: View {
             )
         }
         .padding(20)
+        .sheet(isPresented: $isShowingCatalog) {
+            PresetCatalogSheet(manager: manager)
+        }
         .sheet(isPresented: $isAddingNew) {
             ProfileEditorSheet(existing: nil) { newProfile in
                 manager.addProfile(newProfile)
@@ -104,6 +115,133 @@ struct ProfilesSettingsView: View {
                 manager.updateProfile(updated)
             }
         }
+    }
+}
+
+private struct PresetCatalogSheet: View {
+    @Bindable var manager: DNSManager
+    @Environment(\.dismiss) private var dismiss
+    @State private var selectedCategory: DNSPresetCategory?
+    @State private var searchText = ""
+
+    private var filteredPresets: [DNSPresetCatalogItem] {
+        DNSPresetCatalog.all.filter { item in
+            if let selectedCategory, item.category != selectedCategory {
+                return false
+            }
+            let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            if query.isEmpty { return true }
+            return item.name.lowercased().contains(query)
+                || item.subtitle.lowercased().contains(query)
+                || item.ipv4Servers.contains(where: { $0.contains(query) })
+                || item.category.title.lowercased().contains(query)
+        }
+    }
+
+    private func isAdded(_ item: DNSPresetCatalogItem) -> Bool {
+        manager.profiles.contains { existing in
+            existing.id == item.id
+                || (!item.ipv4Servers.isEmpty && existing.ipv4Servers == item.ipv4Servers)
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L10n.tr("DNS Preset Catalog", fr: "Catalogue de presets DNS"))
+                        .font(.headline)
+                    Text(L10n.tr("Add trusted public resolvers to your menu bar in one click.", fr: "Ajoutez des résolveurs publics fiables en un clic."))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button(L10n.tr("Done", fr: "Fermer")) { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+            }
+
+            HStack(spacing: 6) {
+                categoryPill(title: L10n.tr("All", fr: "Tous"), category: nil)
+                ForEach(DNSPresetCategory.allCases) { category in
+                    categoryPill(title: category.title, category: category)
+                }
+                Spacer()
+            }
+
+            TextField(L10n.tr("Search presets…", fr: "Rechercher un preset…"), text: $searchText)
+                .textFieldStyle(.roundedBorder)
+
+            List(filteredPresets) { item in
+                let added = isAdded(item)
+                HStack(spacing: 10) {
+                    Circle()
+                        .fill(ProfileAccentColor.color(for: item.accentColorName))
+                        .frame(width: 9, height: 9)
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 6) {
+                            Text(item.name)
+                                .font(.body.weight(.medium))
+                            Text(item.category.title)
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 1)
+                                .background(Color.secondary.opacity(0.12), in: Capsule())
+                        }
+                        Text(item.subtitle)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Text(item.primaryAddressSummary)
+                            .font(.caption2.monospaced())
+                            .foregroundStyle(.tertiary)
+                    }
+
+                    Spacer(minLength: 8)
+
+                    if added {
+                        Label(L10n.tr("Added", fr: "Ajouté"), systemImage: "checkmark.circle.fill")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(.green)
+                    } else {
+                        Button {
+                            manager.addProfile(item.toProfile())
+                        } label: {
+                            Label(L10n.tr("Add", fr: "Ajouter"), systemImage: "plus")
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.small)
+                    }
+                }
+                .padding(.vertical, 3)
+            }
+            .listStyle(.inset(alternatesRowBackgrounds: true))
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .overlay(
+                RoundedRectangle(cornerRadius: 8)
+                    .stroke(Color.primary.opacity(0.08), lineWidth: 1)
+            )
+        }
+        .padding(20)
+        .frame(width: 500, height: 440)
+    }
+
+    private func categoryPill(title: String, category: DNSPresetCategory?) -> some View {
+        let isSelected = selectedCategory == category
+        return Button {
+            selectedCategory = category
+        } label: {
+            Text(title)
+                .font(.caption.weight(isSelected ? .semibold : .regular))
+                .foregroundStyle(isSelected ? .white : .primary)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .background(
+                    isSelected ? Color.accentColor : Color.primary.opacity(0.08),
+                    in: Capsule()
+                )
+        }
+        .buttonStyle(.plain)
     }
 }
 

@@ -2,47 +2,47 @@
 import PackageDescription
 
 let package = Package(
-    name: "ResolvBar",
+    name: "Resolvbar",
     platforms: [
         .macOS(.v14)
     ],
     products: [
-        .library(name: "ResolvBarHelperShared", targets: ["ResolvBarHelperShared"]),
-        .library(name: "ResolvBarCore", targets: ["ResolvBarCore"]),
-        .executable(name: "ResolvBarHelper", targets: ["ResolvBarHelper"]),
-        .executable(name: "ResolvBar", targets: ["ResolvBar"])
+        .library(name: "ResolvbarHelperShared", targets: ["ResolvbarHelperShared"]),
+        .library(name: "ResolvbarCore", targets: ["ResolvbarCore"]),
+        .executable(name: "ResolvbarHelper", targets: ["ResolvbarHelper"]),
+        .executable(name: "Resolvbar", targets: ["Resolvbar"])
     ],
     targets: [
         .target(
-            name: "ResolvBarHelperShared",
+            name: "ResolvbarHelperShared",
             swiftSettings: [
                 .swiftLanguageMode(.v6)
             ]
         ),
         .target(
-            name: "ResolvBarCore",
-            dependencies: ["ResolvBarHelperShared"],
+            name: "ResolvbarCore",
+            dependencies: ["ResolvbarHelperShared"],
             swiftSettings: [
                 .swiftLanguageMode(.v6)
             ]
         ),
         .executableTarget(
-            name: "ResolvBarHelper",
-            dependencies: ["ResolvBarHelperShared"],
+            name: "ResolvbarHelper",
+            dependencies: ["ResolvbarHelperShared"],
             swiftSettings: [
                 .swiftLanguageMode(.v6)
             ]
         ),
         .executableTarget(
-            name: "ResolvBar",
-            dependencies: ["ResolvBarCore", "ResolvBarHelperShared"],
+            name: "Resolvbar",
+            dependencies: ["ResolvbarCore", "ResolvbarHelperShared"],
             swiftSettings: [
                 .swiftLanguageMode(.v6)
             ]
         ),
         .testTarget(
-            name: "ResolvBarCoreTests",
-            dependencies: ["ResolvBarHelperShared", "ResolvBarCore"],
+            name: "ResolvbarCoreTests",
+            dependencies: ["ResolvbarHelperShared", "ResolvbarCore"],
             swiftSettings: [
                 .swiftLanguageMode(.v6)
             ]

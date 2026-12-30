@@ -10,7 +10,7 @@
         <string>fr</string>
     </array>
     <key>CFBundleExecutable</key>
-    <string>ResolvBar</string>
+    <string>Resolvbar</string>
     <key>CFBundleIconFile</key>
     <string>AppIcon</string>
     <key>CFBundleIdentifier</key>
@@ -18,15 +18,15 @@
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>
-    <string>ResolvBar</string>
+    <string>Resolvbar</string>
     <key>CFBundleDisplayName</key>
-    <string>ResolvBar</string>
+    <string>Resolvbar</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.0.1</string>
+    <string>1.1.0</string>
     <key>CFBundleVersion</key>
-    <string>2</string>
+    <string>3</string>
     <key>LSMinimumSystemVersion</key>
     <string>14.0</string>
     <key>LSUIElement</key>
@@ -34,6 +34,6 @@
     <key>NSHighResolutionCapable</key>
     <true/>
     <key>NSHumanReadableCopyright</key>
-    <string>Copyright © 2026 ResolvBar Contributors. MIT License.</string>
+    <string>Copyright © 2026 Resolvbar Contributors. MIT License.</string>
 </dict>
 </plist>

@@ -1,6 +1,6 @@
 import AppKit
-import ResolvBarCore
-import ResolvBarHelperShared
+import ResolvbarCore
+import ResolvbarHelperShared
 import SwiftUI
 
 struct MenuBarPopoverView: View {
@@ -53,7 +53,7 @@ struct MenuBarPopoverView: View {
                     Image(systemName: manager.isUsingCustomDNS ? "globe" : "network")
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(statusColor)
-                    Text("ResolvBar")
+                    Text("Resolvbar")
                         .font(.system(size: 13.5, weight: .semibold))
                 }
 
@@ -510,9 +510,9 @@ struct MenuBarPopoverView: View {
             }
             .buttonStyle(PopoverFooterButtonStyle())
             .keyboardShortcut("q", modifiers: .command)
-            .help(L10n.tr("Quit ResolvBar (⌘Q)", fr: "Quitter ResolvBar (⌘Q)"))
+            .help(L10n.tr("Quit Resolvbar (⌘Q)", fr: "Quitter Resolvbar (⌘Q)"))
             .onHover { hovering in
-                hoveredHint = hovering ? L10n.tr("Quit ResolvBar (⌘Q)", fr: "Quitter ResolvBar (⌘Q)") : nil
+                hoveredHint = hovering ? L10n.tr("Quit Resolvbar (⌘Q)", fr: "Quitter Resolvbar (⌘Q)") : nil
             }
         }
         .padding(.horizontal, 10)
@@ -585,7 +585,7 @@ struct MenuBarPopoverView: View {
                     .font(.system(size: 10.5))
                     .foregroundStyle(.secondary)
                 Spacer()
-                Text("v\(ResolvBarConstants.appVersion)")
+                Text("v\(ResolvbarConstants.appVersion)")
                     .font(.system(size: 10, design: .monospaced))
                     .foregroundStyle(.tertiary)
             }

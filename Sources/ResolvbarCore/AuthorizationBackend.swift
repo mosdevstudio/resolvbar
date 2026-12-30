@@ -1,5 +1,5 @@
 import Foundation
-import ResolvBarHelperShared
+import ResolvbarHelperShared
 import Security
 
 public actor AuthorizationBackend: DNSPrivilegeBackend {
@@ -24,7 +24,7 @@ public actor AuthorizationBackend: DNSPrivilegeBackend {
         servers: [String],
         searchDomains: [String],
         allowInteraction: Bool
-    ) async throws(ResolvBarError) {
+    ) async throws(ResolvbarError) {
         // Validate inputs BEFORE prompting for administrator authorization.
         let validID = try IPAddressValidator.validateServiceID(serviceID)
         let validServers = try IPAddressValidator.validateServers(servers)
@@ -42,7 +42,7 @@ public actor AuthorizationBackend: DNSPrivilegeBackend {
     public func resetToDHCP(
         serviceID: String,
         allowInteraction: Bool
-    ) async throws(ResolvBarError) {
+    ) async throws(ResolvbarError) {
         let validID = try IPAddressValidator.validateServiceID(serviceID)
         let handle = try acquireAuthorization(allowInteraction: allowInteraction)
         try SystemConfigurationDNSEngine.resetToDHCP(
@@ -51,9 +51,9 @@ public actor AuthorizationBackend: DNSPrivilegeBackend {
         )
     }
 
-    public func flushDNSCache(allowInteraction: Bool) async throws(ResolvBarError) {
+    public func flushDNSCache(allowInteraction: Bool) async throws(ResolvbarError) {
         // `/usr/bin/dscacheutil -flushcache` runs asynchronously without root, shell, or inherited env.
-        let result: Result<Void, ResolvBarError> = await withCheckedContinuation { continuation in
+        let result: Result<Void, ResolvbarError> = await withCheckedContinuation { continuation in
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/usr/bin/dscacheutil")
             process.arguments = ["-flushcache"]
@@ -77,7 +77,7 @@ public actor AuthorizationBackend: DNSPrivilegeBackend {
         try result.get()
     }
 
-    private func acquireAuthorization(allowInteraction: Bool) throws(ResolvBarError) -> AuthorizationHandle {
+    private func acquireAuthorization(allowInteraction: Bool) throws(ResolvbarError) -> AuthorizationHandle {
         do {
             return try acquireAuthorizationOnce(allowInteraction: allowInteraction)
         } catch .authorizationDenied where cachedAuth == nil {
@@ -85,7 +85,7 @@ public actor AuthorizationBackend: DNSPrivilegeBackend {
         }
     }
 
-    private func acquireAuthorizationOnce(allowInteraction: Bool) throws(ResolvBarError) -> AuthorizationHandle {
+    private func acquireAuthorizationOnce(allowInteraction: Bool) throws(ResolvbarError) -> AuthorizationHandle {
         let handle: AuthorizationHandle
         if let existing = cachedAuth {
             handle = existing

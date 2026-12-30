@@ -88,7 +88,7 @@ public enum IPAddressValidator {
         canonicalIPv4(address) ?? canonicalIPv6(address)
     }
 
-    public static func validateServers(_ servers: [String]) throws(ResolvBarError) -> [String] {
+    public static func validateServers(_ servers: [String]) throws(ResolvbarError) -> [String] {
         guard servers.count <= maxServerCount else {
             throw .invalidIPAddress("Too many DNS servers (max \(maxServerCount))")
         }
@@ -112,7 +112,7 @@ public enum IPAddressValidator {
         return cleaned
     }
 
-    public static func validateSearchDomains(_ domains: [String]) throws(ResolvBarError) -> [String] {
+    public static func validateSearchDomains(_ domains: [String]) throws(ResolvbarError) -> [String] {
         guard domains.count <= maxSearchDomainCount else {
             throw .invalidSearchDomain("Too many search domains (max \(maxSearchDomainCount))")
         }
@@ -138,7 +138,7 @@ public enum IPAddressValidator {
         return cleaned
     }
 
-    public static func validateServiceID(_ serviceID: String) throws(ResolvBarError) -> String {
+    public static func validateServiceID(_ serviceID: String) throws(ResolvbarError) -> String {
         guard !serviceID.isEmpty,
               serviceID.count <= 128,
               !serviceID.utf8.contains(0) else {

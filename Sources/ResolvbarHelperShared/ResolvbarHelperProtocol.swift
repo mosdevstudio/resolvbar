@@ -1,7 +1,7 @@
 import Foundation
 
-@objc(ResolvBarHelperProtocol)
-public protocol ResolvBarHelperProtocol {
+@objc(ResolvbarHelperProtocol)
+public protocol ResolvbarHelperProtocol {
     func applyDNS(
         serviceID: String,
         servers: [String],

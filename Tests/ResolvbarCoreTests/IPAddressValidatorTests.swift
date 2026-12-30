@@ -1,5 +1,5 @@
 import Testing
-@testable import ResolvBarHelperShared
+@testable import ResolvbarHelperShared
 
 @Suite("IPAddressValidator")
 struct IPAddressValidatorTests {
@@ -28,7 +28,7 @@ struct IPAddressValidatorTests {
         ]
         for bad in badInputs {
             #expect(!IPAddressValidator.isValidIP(bad))
-            #expect(throws: ResolvBarError.self) {
+            #expect(throws: ResolvbarError.self) {
                 try IPAddressValidator.validateServers([bad])
             }
         }
@@ -40,7 +40,7 @@ struct IPAddressValidatorTests {
 
         let invalid = ["bad domain;echo", "-leading.com", "trailing-.com", "a..b", "foo\nbar"]
         for bad in invalid {
-            #expect(throws: ResolvBarError.self) {
+            #expect(throws: ResolvbarError.self) {
                 try IPAddressValidator.validateSearchDomains([bad])
             }
         }
@@ -52,7 +52,7 @@ struct IPAddressValidatorTests {
 
         let invalidIDs = ["", "../etc/passwd", "id with spaces", "id;reboot", String(repeating: "a", count: 129)]
         for bad in invalidIDs {
-            #expect(throws: ResolvBarError.self) {
+            #expect(throws: ResolvbarError.self) {
                 try IPAddressValidator.validateServiceID(bad)
             }
         }
@@ -72,7 +72,7 @@ struct IPAddressValidatorTests {
         ]
         for bad in darwinQuirks {
             #expect(!IPAddressValidator.isValidIP(bad))
-            #expect(throws: ResolvBarError.self) {
+            #expect(throws: ResolvbarError.self) {
                 try IPAddressValidator.validateServers([bad])
             }
         }
@@ -81,12 +81,12 @@ struct IPAddressValidatorTests {
         let canonical = try IPAddressValidator.validateServers(["2606:4700:4700:0000:0000:0000:0000:1111"])
         #expect(canonical == ["2606:4700:4700::1111"])
 
-        #expect(throws: ResolvBarError.self) {
+        #expect(throws: ResolvbarError.self) {
             try IPAddressValidator.validateSearchDomains(["\u{212A}orp.local"])
         }
 
         let tooMany = (1...33).map { "1.1.1.\($0)" }
-        #expect(throws: ResolvBarError.self) {
+        #expect(throws: ResolvbarError.self) {
             try IPAddressValidator.validateServers(tooMany)
         }
     }

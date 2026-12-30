@@ -25,13 +25,13 @@ jobs:
         run: |
           CLEAN_VERSION="${VERSION#v}"
           VERSION="$CLEAN_VERSION" ./scripts/build.sh --dmg
-          cp "build/ResolvBar-${CLEAN_VERSION}.dmg" "build/ResolvBar.dmg"
+          cp "build/Resolvbar-${CLEAN_VERSION}.dmg" "build/Resolvbar.dmg"
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
           files: |
-            build/ResolvBar.dmg
-            build/ResolvBar-*.dmg
-            build/ResolvBar-*.dmg.sha256
+            build/Resolvbar.dmg
+            build/Resolvbar-*.dmg
+            build/Resolvbar-*.dmg.sha256

@@ -140,7 +140,7 @@ public enum SystemConfigurationDNSEngine {
         servers: [String],
         searchDomains: [String],
         authorization: AuthorizationRef?
-    ) throws(ResolvBarError) {
+    ) throws(ResolvbarError) {
         let validID = try IPAddressValidator.validateServiceID(serviceID)
         let validServers = try IPAddressValidator.validateServers(servers)
         let validDomains = try IPAddressValidator.validateSearchDomains(searchDomains)
@@ -162,7 +162,7 @@ public enum SystemConfigurationDNSEngine {
     public static func resetToDHCP(
         serviceID: String,
         authorization: AuthorizationRef?
-    ) throws(ResolvBarError) {
+    ) throws(ResolvbarError) {
         let validID = try IPAddressValidator.validateServiceID(serviceID)
         try mutateDNSProtocol(
             serviceID: validID,
@@ -179,7 +179,7 @@ public enum SystemConfigurationDNSEngine {
         searchDomains: [String],
         clearOverrides: Bool,
         authorization: AuthorizationRef?
-    ) throws(ResolvBarError) {
+    ) throws(ResolvbarError) {
         let prefsOpt: SCPreferences?
         if let authorization {
             prefsOpt = SCPreferencesCreateWithAuthorization(

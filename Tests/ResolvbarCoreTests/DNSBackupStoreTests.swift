@@ -1,7 +1,7 @@
 import Foundation
 import Testing
-@testable import ResolvBarCore
-@testable import ResolvBarHelperShared
+@testable import ResolvbarCore
+@testable import ResolvbarHelperShared
 
 @Suite("DNSBackupStore")
 struct DNSBackupStoreTests {

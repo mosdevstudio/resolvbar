@@ -1,19 +1,19 @@
 import Darwin
 import Foundation
 import OSLog
-import ResolvBarHelperShared
+import ResolvbarHelperShared
 import Security
 
-/// Minimal, stateless privileged LaunchDaemon for ResolvBar.
+/// Minimal, stateless privileged LaunchDaemon for Resolvbar.
 ///
 /// Security invariants:
 /// 1. Zero shell execution (`posix_spawn`, `/bin/sh`, `networksetup` are never used).
 /// 2. Zero filesystem writes (all backups and profiles live in the unprivileged user app).
 /// 3. Cryptographic XPC caller validation via `NSXPCConnection.setCodeSigningRequirement`
 ///    locked to this helper's own Apple Team ID and `com.resolvbar.app`, plus macOS `admin` group check.
-final class HelperDelegate: NSObject, NSXPCListenerDelegate, ResolvBarHelperProtocol, @unchecked Sendable {
+final class HelperDelegate: NSObject, NSXPCListenerDelegate, ResolvbarHelperProtocol, @unchecked Sendable {
     private static let mDNSResponderPath = "/usr/sbin/mDNSResponder"
-    private let logger = Logger(subsystem: ResolvBarConstants.helperBundleID, category: "Helper")
+    private let logger = Logger(subsystem: ResolvbarConstants.helperBundleID, category: "Helper")
     private let requiredTeamID: String?
 
     override init() {
@@ -32,20 +32,20 @@ final class HelperDelegate: NSObject, NSXPCListenerDelegate, ResolvBarHelperProt
             return false
         }
 
-        let requirement = "anchor apple generic and identifier \"\(ResolvBarConstants.appBundleID)\" and certificate leaf[subject.OU] = \"\(teamID)\""
+        let requirement = "anchor apple generic and identifier \"\(ResolvbarConstants.appBundleID)\" and certificate leaf[subject.OU] = \"\(teamID)\""
         newConnection.setCodeSigningRequirement(requirement)
 
-        let interface = NSXPCInterface(with: ResolvBarHelperProtocol.self)
+        let interface = NSXPCInterface(with: ResolvbarHelperProtocol.self)
         let stringArrayClasses = NSSet(array: [NSArray.self, NSString.self]) as! Set<AnyHashable>
         interface.setClasses(
             stringArrayClasses,
-            for: #selector(ResolvBarHelperProtocol.applyDNS(serviceID:servers:searchDomains:reply:)),
+            for: #selector(ResolvbarHelperProtocol.applyDNS(serviceID:servers:searchDomains:reply:)),
             argumentIndex: 1,
             ofReply: false
         )
         interface.setClasses(
             stringArrayClasses,
-            for: #selector(ResolvBarHelperProtocol.applyDNS(serviceID:servers:searchDomains:reply:)),
+            for: #selector(ResolvbarHelperProtocol.applyDNS(serviceID:servers:searchDomains:reply:)),
             argumentIndex: 2,
             ofReply: false
         )
@@ -126,7 +126,7 @@ final class HelperDelegate: NSObject, NSXPCListenerDelegate, ResolvBarHelperProt
     }
 
     func getVersion(reply: @escaping @Sendable (String) -> Void) {
-        reply(ResolvBarConstants.helperVersion)
+        reply(ResolvbarConstants.helperVersion)
     }
 
     private static func isAdminUser(uid: uid_t) -> Bool {
@@ -183,7 +183,7 @@ final class HelperDelegate: NSObject, NSXPCListenerDelegate, ResolvBarHelperProt
 }
 
 let delegate = HelperDelegate()
-let listener = NSXPCListener(machServiceName: ResolvBarConstants.machServiceName)
+let listener = NSXPCListener(machServiceName: ResolvbarConstants.machServiceName)
 listener.delegate = delegate
 listener.resume()
 RunLoop.current.run()

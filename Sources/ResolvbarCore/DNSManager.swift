@@ -2,7 +2,7 @@ import AppKit
 import Foundation
 import Observation
 import OSLog
-import ResolvBarHelperShared
+import ResolvbarHelperShared
 import ServiceManagement
 
 @MainActor
@@ -142,7 +142,7 @@ public final class DNSManager {
         let dnsLine = servers.isEmpty
             ? L10n.tr("Automatic (DHCP)", fr: "Automatique (DHCP)")
             : servers.joined(separator: ", ")
-        return "ResolvBar — \(status)\n\(L10n.tr("Interface", fr: "Interface")): \(selectedInterfaceDisplayName)\nDNS: \(dnsLine)"
+        return "Resolvbar — \(status)\n\(L10n.tr("Interface", fr: "Interface")): \(selectedInterfaceDisplayName)\nDNS: \(dnsLine)"
     }
 
     public var activeProfile: DNSProfile? {
@@ -697,7 +697,7 @@ public final class DNSManager {
             case .privilegedHelper:
                 showToast(L10n.tr("Privileged helper enabled", fr: "Helper privilégié activé"))
             case .helperRequiresApproval:
-                showToast(L10n.tr("Approve ResolvBar in System Settings → Login Items", fr: "Autorisez ResolvBar dans Réglages Système → Ouverture"))
+                showToast(L10n.tr("Approve Resolvbar in System Settings → Login Items", fr: "Autorisez Resolvbar dans Réglages Système → Ouverture"))
             case .authorizationFallback:
                 showToast(L10n.tr("Helper registered", fr: "Helper enregistré"))
             }

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/banner.jpg" width="100%" alt="ResolvBar — Fast, lightweight macOS menu bar DNS switcher" />
+  <img src="docs/banner.jpg" width="100%" alt="Resolvbar — Fast, lightweight macOS menu bar DNS switcher" />
 </p>
 
 <p align="center">
@@ -18,7 +18,7 @@
 
 ---
 
-**ResolvBar** is a fast, lightweight macOS menu bar DNS switcher. Switch between custom DNS profiles and Automatic (DHCP) in one click, pause custom DNS for Wi-Fi captive portals, benchmark resolver latency, and flush the macOS DNS cache — without ever opening System Settings. Native macOS 14+ app written in Swift 6 & SwiftUI with **zero external dependencies**.
+**Resolvbar** is a fast, lightweight macOS menu bar DNS switcher. Switch between custom DNS profiles and Automatic (DHCP) in one click, pause custom DNS for Wi-Fi captive portals, benchmark resolver latency, and flush the macOS DNS cache — without ever opening System Settings. Native macOS 14+ app written in Swift 6 & SwiftUI with **zero external dependencies**.
 
 ## Installation
 
@@ -31,11 +31,11 @@ brew install --cask resolvbar
 
 ### Manual download
 
-1. Download `ResolvBar.dmg` (and optional `.sha256`) from the latest [Release](../../releases/latest).
-2. Open the `.dmg` and drag **ResolvBar.app** to **Applications**.
+1. Download `Resolvbar.dmg` (and optional `.sha256`) from the latest [Release](../../releases/latest).
+2. Open the `.dmg` and drag **Resolvbar.app** to **Applications**.
 3. On first launch (unsigned without a paid Apple Developer certificate), open *System Settings → Privacy & Security → Open Anyway*, or run:
    ```bash
-   xattr -dr com.apple.quarantine /Applications/ResolvBar.app
+   xattr -dr com.apple.quarantine /Applications/Resolvbar.app
    ```
 
 ### Unlock Zero-Prompt Mode (Optional, Free)
@@ -45,21 +45,21 @@ With a free **Apple Development** certificate (*Xcode → Settings → Accounts 
 ```bash
 codesign --force --options runtime --sign "Apple Development" \
   --identifier "com.resolvbar.helper" \
-  /Applications/ResolvBar.app/Contents/MacOS/ResolvBarHelper
+  /Applications/Resolvbar.app/Contents/MacOS/ResolvbarHelper
 
 codesign --force --options runtime --sign "Apple Development" \
   --identifier "com.resolvbar.app" \
-  /Applications/ResolvBar.app
+  /Applications/Resolvbar.app
 ```
 
-Then open **ResolvBar → Settings → Security → Install / Enable Helper**.
+Then open **Resolvbar → Settings → Security → Install / Enable Helper**.
 
 ## Screenshots
 
 <table>
   <tr>
-    <td><img src="docs/preview-popover.png" alt="ResolvBar menu bar popover with active DNS and latency" /></td>
-    <td><img src="docs/preview-paused.png" alt="ResolvBar captive portal pause countdown" /></td>
+    <td><img src="docs/preview-popover.png" alt="Resolvbar menu bar popover with active DNS and latency" /></td>
+    <td><img src="docs/preview-paused.png" alt="Resolvbar captive portal pause countdown" /></td>
   </tr>
   <tr>
     <td align="center"><sub>Custom DNS active with live latency</sub></td>
@@ -67,23 +67,37 @@ Then open **ResolvBar → Settings → Security → Install / Enable Helper**.
   </tr>
 </table>
 
+## Footprint & Native Efficiency
+
+Built strictly with Apple system frameworks (Swift 6, SwiftUI, `SystemConfiguration`) — no Electron, no embedded browser, no background polling loops.
+
+| Metric | Resolvbar |
+| --- | --- |
+| **Download (`.dmg`)** | **~1.1 MB** |
+| **Installed on disk (`.app`)** | **2.7 MB** (`Resolvbar` 2.1 MB + helper 184 KB) |
+| **Memory footprint (`phys_footprint`)** | **~16 MB** |
+| **Idle CPU** | **0.0%** (event-driven via `SCDynamicStore`) |
+| **Third-party dependencies** | **0** |
+| **Telemetry / Analytics** | **None** |
+
 ## Features
 
-- **One-Click DNS Switching** — Toggle between Automatic (DHCP), curated built-in presets (**Cloudflare**, **Quad9**, **AdGuard DNS**, **Google Public DNS**), and unlimited custom IPv4/IPv6 + Search Domain profiles.
+- **One-Click DNS Switching** — Toggle between Automatic (DHCP), default presets (**Cloudflare**, **Quad9**, **AdGuard DNS**, **Google Public DNS**), and unlimited custom IPv4/IPv6 + Search Domain profiles.
+- **Curated Preset Catalog in Settings** — Browse and add trusted public resolvers in one click (**Cloudflare Security & Family**, **Mullvad DNS & Adblock**, **Control D**, **NextDNS**, **OpenDNS & FamilyShield**, **AdGuard Family**, **CleanBrowsing**) filtered by Privacy, Ad-Blocking, Security, or Family — without cluttering your menu bar popover.
 - **Captive Portal Pause (5 min)** — Temporarily drops back to DHCP with a live countdown (`+5m` / `Resume`) and automatically restores your custom DNS when the timer ends.
 - **Multi-Interface & All Active Mode** — Auto-detects the primary interface (Wi-Fi, Ethernet, USB LAN) via `SCDynamicStore`, lets you target a single interface or switch **All Active Interfaces** at once, and shows active DNS info on menu bar hover.
 - **Zero-Prompt Privileged Helper (`SMAppService` + XPC)** — Instant switching with zero password prompts when signed, plus automatic native `SCPreferencesCreateWithAuthorization` (Touch ID / Admin) fallback when unsigned.
 - **Built-in DNS Speed Test** — Measures real UDP DNS query round-trip latency (ms) across all profiles in parallel with live per-row results.
 - **One-Click DNS Cache Flush** — Clears macOS DNS cache directly (`mDNSResponder` `SIGHUP` via `libproc` in helper mode, or `/usr/bin/dscacheutil -flushcache` in fallback mode).
-- **Safe Takeover & Atomic Backup** — Saves your pre-ResolvBar DNS configuration locally (`0600` permissions) before the first change, with one-click **Restore Original DNS** in Settings.
+- **Safe Takeover & Atomic Backup** — Saves your pre-Resolvbar DNS configuration locally (`0600` permissions) before the first change, with one-click **Restore Original DNS** in Settings.
 
-## Why Trust ResolvBar?
+## Why Trust Resolvbar?
 
-Asking for privileged access on macOS is a serious trust boundary. ResolvBar is engineered to be **auditable in under 2 minutes**:
+Asking for privileged access on macOS is a serious trust boundary. Resolvbar is engineered to be **auditable in under 2 minutes**:
 
-1. **Read the entire root helper (~125 lines)**: [`Sources/ResolvBarHelper/main.swift`](Sources/ResolvBarHelper/main.swift)
-2. **Zero shell execution**: ResolvBar never invokes `/bin/sh`, `osascript`, or `networksetup`. All DNS mutations use Apple's native `SystemConfiguration` (`SCPreferences`) API directly after strict POSIX `inet_pton` IPv4/IPv6 validation.
-3. **Stateless root daemon**: The helper performs **zero filesystem writes**. Profiles and backups live exclusively in `~/Library/Application Support/ResolvBar/` (`0600` permissions).
+1. **Read the entire root helper (~125 lines)**: [`Sources/ResolvbarHelper/main.swift`](Sources/ResolvbarHelper/main.swift)
+2. **Zero shell execution**: Resolvbar never invokes `/bin/sh`, `osascript`, or `networksetup`. All DNS mutations use Apple's native `SystemConfiguration` (`SCPreferences`) API directly after strict POSIX `inet_pton` IPv4/IPv6 validation.
+3. **Stateless root daemon**: The helper performs **zero filesystem writes**. Profiles and backups live exclusively in `~/Library/Application Support/Resolvbar/` (`0600` permissions).
 4. **Bidirectional XPC signature validation**: Both the helper and app enforce `NSXPCConnection.setCodeSigningRequirement` locked to the same Apple Team ID and bundle identifiers.
 5. **Zero third-party dependencies & zero telemetry**: Apple system frameworks only. One-click **Uninstall Helper** in Settings (`SMAppService.daemon.unregister()`).
 
@@ -101,24 +115,24 @@ cd resolvbar
 swift test
 swift test --sanitize=thread
 
-# Build ResolvBar.app (and optional .dmg + .sha256)
+# Build Resolvbar.app (and optional .dmg + .sha256)
 ./scripts/build.sh --dmg
-open build/ResolvBar.app
+open build/Resolvbar.app
 ```
 
 ## Architecture
 
 | Module | Role |
 | --- | --- |
-| [`Sources/ResolvBarHelperShared`](Sources/ResolvBarHelperShared) | XPC protocol, `inet_pton` IPv4/IPv6 & RFC 1035 validator, `SystemConfiguration` (`SCPreferences`) DNS engine, verified `ProcessLookup` |
-| [`Sources/ResolvBarCore`](Sources/ResolvBarCore) | Models, atomic `0600` profile & backup stores, hybrid privilege backend (XPC + `SFAuthorization`), `SCDynamicStore` monitor, UDP latency tester, `@MainActor @Observable DNSManager` |
-| [`Sources/ResolvBarHelper`](Sources/ResolvBarHelper) | Minimal stateless root `SMAppService` LaunchDaemon (~125 LOC) with `setCodeSigningRequirement` & verified `/usr/sbin/mDNSResponder` flush |
-| [`Sources/ResolvBar`](Sources/ResolvBar) | Native SwiftUI `MenuBarExtra` popover & 4-tab `Settings` window (`LSUIElement = true`) |
-| [`Tests/ResolvBarCoreTests`](Tests/ResolvBarCoreTests) | Swift Testing unit suite (validators, persistence, backup lifecycle, pause timer, multi-interface, DNS packets, process lookup) |
+| [`Sources/ResolvbarHelperShared`](Sources/ResolvbarHelperShared) | XPC protocol, `inet_pton` IPv4/IPv6 & RFC 1035 validator, `SystemConfiguration` (`SCPreferences`) DNS engine, verified `ProcessLookup` |
+| [`Sources/ResolvbarCore`](Sources/ResolvbarCore) | Models, atomic `0600` profile & backup stores, hybrid privilege backend (XPC + `SFAuthorization`), `SCDynamicStore` monitor, UDP latency tester, `@MainActor @Observable DNSManager` |
+| [`Sources/ResolvbarHelper`](Sources/ResolvbarHelper) | Minimal stateless root `SMAppService` LaunchDaemon (~125 LOC) with `setCodeSigningRequirement` & verified `/usr/sbin/mDNSResponder` flush |
+| [`Sources/Resolvbar`](Sources/Resolvbar) | Native SwiftUI `MenuBarExtra` popover & 4-tab `Settings` window (`LSUIElement = true`) |
+| [`Tests/ResolvbarCoreTests`](Tests/ResolvbarCoreTests) | Swift Testing unit suite (validators, persistence, backup lifecycle, pause timer, multi-interface, DNS packets, process lookup) |
 
 ## Privacy
 
-ResolvBar collects **zero telemetry**. All settings, custom profiles, and original DNS backups stay locally in `~/Library/Application Support/ResolvBar/` with `0600` permissions. Outbound network packets are only sent when you explicitly click **Speed** (minimal UDP DNS queries to the resolvers in your profile list).
+Resolvbar collects **zero telemetry**. All settings, custom profiles, and original DNS backups stay locally in `~/Library/Application Support/Resolvbar/` with `0600` permissions. Outbound network packets are only sent when you explicitly click **Speed** (minimal UDP DNS queries to the resolvers in your profile list).
 
 ## Related Project
 
@@ -130,7 +144,7 @@ Found a bug or have a feature idea? Open an issue via [GitHub Issues](https://gi
 
 ## Support
 
-ResolvBar is free and open source. If you find it useful, you can support its development on [Ko-fi](https://ko-fi.com/mosdevstudio).
+Resolvbar is free and open source. If you find it useful, you can support its development on [Ko-fi](https://ko-fi.com/mosdevstudio).
 
 ## License
 

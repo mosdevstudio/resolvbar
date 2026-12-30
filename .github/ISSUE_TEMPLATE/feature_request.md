@@ -1,6 +1,6 @@
 ---
 name: Feature Request
-about: Suggest an enhancement for ResolvBar
+about: Suggest an enhancement for Resolvbar
 title: "[Feature]: "
 labels: enhancement
 ---
@@ -9,4 +9,4 @@ labels: enhancement
 What friction or limitation are you running into?
 
 ## Proposed Solution
-Describe the behavior you would like to see while keeping ResolvBar lightweight and auditable.
+Describe the behavior you would like to see while keeping Resolvbar lightweight and auditable.

@@ -4,7 +4,7 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
-// Generates ResolvBar's minimalist matte-charcoal macOS AppIcon.icns
+// Generates Resolvbar's minimalist matte-charcoal macOS AppIcon.icns
 // matching the menu bar's Apple `globe` symbol + bottom-right green status dot.
 let outputPath = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "Resources/AppIcon.icns"
 

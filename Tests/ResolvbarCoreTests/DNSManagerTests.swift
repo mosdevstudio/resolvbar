@@ -1,14 +1,14 @@
-import ResolvBarHelperShared
+import ResolvbarHelperShared
 import Foundation
 import Testing
-@testable import ResolvBarCore
+@testable import ResolvbarCore
 
 actor MockDNSBackend: DNSPrivilegeBackend {
     var appliedCalls: [(serviceID: String, servers: [String], searchDomains: [String], allowInteraction: Bool)] = []
     var resetCalls: [(serviceID: String, allowInteraction: Bool)] = []
     var flushCount = 0
     var failSilentApplyWithExpired = false
-    var nextApplyError: ResolvBarError?
+    var nextApplyError: ResolvbarError?
     var currentSnapshots: [String: DNSSnapshot] = [:]
 
     var mode: BackendMode {
@@ -28,7 +28,7 @@ actor MockDNSBackend: DNSPrivilegeBackend {
         servers: [String],
         searchDomains: [String],
         allowInteraction: Bool
-    ) async throws(ResolvBarError) {
+    ) async throws(ResolvbarError) {
         if let err = nextApplyError {
             nextApplyError = nil
             throw err
@@ -43,12 +43,12 @@ actor MockDNSBackend: DNSPrivilegeBackend {
     func resetToDHCP(
         serviceID: String,
         allowInteraction: Bool
-    ) async throws(ResolvBarError) {
+    ) async throws(ResolvbarError) {
         resetCalls.append((serviceID, allowInteraction))
         currentSnapshots[serviceID] = DNSSnapshot()
     }
 
-    func flushDNSCache(allowInteraction: Bool) async throws(ResolvBarError) {
+    func flushDNSCache(allowInteraction: Bool) async throws(ResolvbarError) {
         flushCount += 1
     }
 
@@ -56,7 +56,7 @@ actor MockDNSBackend: DNSPrivilegeBackend {
         failSilentApplyWithExpired = value
     }
 
-    func setNextApplyError(_ error: ResolvBarError?) {
+    func setNextApplyError(_ error: ResolvbarError?) {
         nextApplyError = error
     }
 }
@@ -115,7 +115,7 @@ struct DNSManagerTests {
         #expect(manager.activeProfileID == cloudflare.id)
 
         await manager.selectProfile(quad9)
-        // Backup must still be the original pre-ResolvBar snapshot
+        // Backup must still be the original pre-Resolvbar snapshot
         #expect(backupStore.backup(for: "SVC-WIFI")?.originalDNS == initial)
         #expect(manager.activeProfileID == quad9.id)
 

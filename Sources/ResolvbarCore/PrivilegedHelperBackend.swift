@@ -1,4 +1,4 @@
-import ResolvBarHelperShared
+import ResolvbarHelperShared
 import Foundation
 
 public final class PrivilegedHelperBackend: DNSPrivilegeBackend, Sendable {
@@ -19,7 +19,7 @@ public final class PrivilegedHelperBackend: DNSPrivilegeBackend, Sendable {
             let gate = XPCContinuationGate<String?>(continuation: continuation, connection: connection)
             let proxy = connection.remoteObjectProxyWithErrorHandler { _ in
                 gate.resume(returning: nil)
-            } as? ResolvBarHelperProtocol
+            } as? ResolvbarHelperProtocol
 
             guard let proxy else {
                 gate.resume(returning: nil)
@@ -37,7 +37,7 @@ public final class PrivilegedHelperBackend: DNSPrivilegeBackend, Sendable {
         servers: [String],
         searchDomains: [String],
         allowInteraction: Bool
-    ) async throws(ResolvBarError) {
+    ) async throws(ResolvbarError) {
         let validID = try IPAddressValidator.validateServiceID(serviceID)
         let validServers = try IPAddressValidator.validateServers(servers)
         let validDomains = try IPAddressValidator.validateSearchDomains(searchDomains)
@@ -52,7 +52,7 @@ public final class PrivilegedHelperBackend: DNSPrivilegeBackend, Sendable {
     public func resetToDHCP(
         serviceID: String,
         allowInteraction: Bool
-    ) async throws(ResolvBarError) {
+    ) async throws(ResolvbarError) {
         let validID = try IPAddressValidator.validateServiceID(serviceID)
 
         try await callHelper { proxy, finish in
@@ -62,7 +62,7 @@ public final class PrivilegedHelperBackend: DNSPrivilegeBackend, Sendable {
         }
     }
 
-    public func flushDNSCache(allowInteraction: Bool) async throws(ResolvBarError) {
+    public func flushDNSCache(allowInteraction: Bool) async throws(ResolvbarError) {
         try await callHelper { proxy, finish in
             proxy.flushDNSCache { errorMessage in
                 finish(errorMessage)
@@ -74,25 +74,25 @@ public final class PrivilegedHelperBackend: DNSPrivilegeBackend, Sendable {
         guard let teamID = CodeSigningInspector.currentTeamID() else {
             return nil
         }
-        let connection = NSXPCConnection(machServiceName: ResolvBarConstants.machServiceName, options: .privileged)
-        let requirement = "anchor apple generic and identifier \"\(ResolvBarConstants.helperBundleID)\" and certificate leaf[subject.OU] = \"\(teamID)\""
+        let connection = NSXPCConnection(machServiceName: ResolvbarConstants.machServiceName, options: .privileged)
+        let requirement = "anchor apple generic and identifier \"\(ResolvbarConstants.helperBundleID)\" and certificate leaf[subject.OU] = \"\(teamID)\""
         connection.setCodeSigningRequirement(requirement)
-        connection.remoteObjectInterface = NSXPCInterface(with: ResolvBarHelperProtocol.self)
+        connection.remoteObjectInterface = NSXPCInterface(with: ResolvbarHelperProtocol.self)
         connection.resume()
         return connection
     }
 
     private func callHelper(
-        _ invoke: @escaping @Sendable (ResolvBarHelperProtocol, @escaping @Sendable (String?) -> Void) -> Void
-    ) async throws(ResolvBarError) {
+        _ invoke: @escaping @Sendable (ResolvbarHelperProtocol, @escaping @Sendable (String?) -> Void) -> Void
+    ) async throws(ResolvbarError) {
         guard let connection = makeConnection() else {
             throw .helperUnavailable("App is not signed with a valid Apple Team ID.")
         }
-        let result: Result<Void, ResolvBarError> = await withCheckedContinuation { continuation in
-            let gate = XPCContinuationGate<Result<Void, ResolvBarError>>(continuation: continuation, connection: connection)
+        let result: Result<Void, ResolvbarError> = await withCheckedContinuation { continuation in
+            let gate = XPCContinuationGate<Result<Void, ResolvbarError>>(continuation: continuation, connection: connection)
             let proxy = connection.remoteObjectProxyWithErrorHandler { error in
                 gate.resume(returning: .failure(.helperUnavailable(error.localizedDescription)))
-            } as? ResolvBarHelperProtocol
+            } as? ResolvbarHelperProtocol
 
             guard let proxy else {
                 gate.resume(returning: .failure(.helperNotInstalled))

@@ -1,5 +1,5 @@
-import ResolvBarCore
-import ResolvBarHelperShared
+import ResolvbarCore
+import ResolvbarHelperShared
 import ServiceManagement
 import SwiftUI
 
@@ -60,7 +60,7 @@ private struct GeneralSettingsTab: View {
     var body: some View {
         Form {
             Section(L10n.tr("Startup", fr: "Démarrage")) {
-                Toggle(L10n.tr("Launch ResolvBar at login", fr: "Lancer ResolvBar au démarrage"), isOn: launchAtLoginBinding)
+                Toggle(L10n.tr("Launch Resolvbar at login", fr: "Lancer Resolvbar au démarrage"), isOn: launchAtLoginBinding)
 
                 if let launchError {
                     Text(launchError)
@@ -77,7 +77,7 @@ private struct GeneralSettingsTab: View {
                     Text(L10n.tr("15 minutes", fr: "15 minutes")).tag(15)
                 }
 
-                Toggle(L10n.tr("Restore original DNS when quitting ResolvBar", fr: "Restaurer le DNS d'origine en quittant ResolvBar"), isOn: $manager.settings.restoreOriginalDNSOnQuit)
+                Toggle(L10n.tr("Restore original DNS when quitting Resolvbar", fr: "Restaurer le DNS d'origine en quittant Resolvbar"), isOn: $manager.settings.restoreOriginalDNSOnQuit)
 
                 Picker(L10n.tr("Menu Bar Style", fr: "Style de la barre des menus"), selection: $manager.settings.menuBarDisplayStyle) {
                     ForEach(MenuBarDisplayStyle.allCases) { style in
@@ -119,7 +119,7 @@ private struct SecuritySettingsTab: View {
                         case .helperRequiresApproval:
                             Text(L10n.tr("Helper Awaiting Approval", fr: "Helper en attente d'autorisation"))
                                 .font(.body.weight(.semibold))
-                            Text(L10n.tr("Enable ResolvBar in System Settings → General → Login Items & Extensions.", fr: "Activez ResolvBar dans Réglages Système → Général → Ouverture et extensions."))
+                            Text(L10n.tr("Enable Resolvbar in System Settings → General → Login Items & Extensions.", fr: "Activez Resolvbar dans Réglages Système → Général → Ouverture et extensions."))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         case .authorizationFallback(let reason):
@@ -134,8 +134,8 @@ private struct SecuritySettingsTab: View {
 
                 if CodeSigningInspector.currentTeamID() == nil {
                     Text(L10n.tr(
-                        "This build is ad-hoc signed. To enable zero-prompt switching with the privileged helper, sign ResolvBar.app with a free Apple Development certificate in Xcode (see README).",
-                        fr: "Cette build est signée ad-hoc. Pour activer le basculement sans mot de passe avec le helper privilégié, signez ResolvBar.app avec un certificat Apple Development gratuit dans Xcode (voir README)."
+                        "This build is ad-hoc signed. To enable zero-prompt switching with the privileged helper, sign Resolvbar.app with a free Apple Development certificate in Xcode (see README).",
+                        fr: "Cette build est signée ad-hoc. Pour activer le basculement sans mot de passe avec le helper privilégié, signez Resolvbar.app avec un certificat Apple Development gratuit dans Xcode (voir README)."
                     ))
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -176,7 +176,7 @@ private struct SecuritySettingsTab: View {
                         Text(L10n.tr("Original DNS Backup", fr: "Sauvegarde DNS d'origine"))
                             .font(.body.weight(.medium))
                         Text(manager.hasBackupForSelectedService
-                             ? L10n.tr("Pre-ResolvBar configuration is safely stored locally (0600).", fr: "Votre configuration d'avant ResolvBar est sauvegardée localement (0600).")
+                             ? L10n.tr("Pre-Resolvbar configuration is safely stored locally (0600).", fr: "Votre configuration d'avant Resolvbar est sauvegardée localement (0600).")
                              : L10n.tr("No backup recorded yet for the current network service.", fr: "Aucune sauvegarde enregistrée pour l'interface actuelle."))
                             .font(.caption)
                             .foregroundStyle(.secondary)
@@ -218,9 +218,9 @@ private struct AboutSettingsTab: View {
                 .frame(width: 68, height: 68)
 
             VStack(spacing: 4) {
-                Text("ResolvBar")
+                Text("Resolvbar")
                     .font(.title2.weight(.bold))
-                Text("Version \(ResolvBarConstants.appVersion) · MIT License")
+                Text("Version \(ResolvbarConstants.appVersion) · MIT License")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

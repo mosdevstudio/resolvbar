@@ -1,4 +1,4 @@
-import ResolvBarHelperShared
+import ResolvbarHelperShared
 import Foundation
 import Security
 import ServiceManagement
@@ -22,14 +22,14 @@ public protocol DNSPrivilegeBackend: Sendable {
         servers: [String],
         searchDomains: [String],
         allowInteraction: Bool
-    ) async throws(ResolvBarError)
+    ) async throws(ResolvbarError)
 
     func resetToDHCP(
         serviceID: String,
         allowInteraction: Bool
-    ) async throws(ResolvBarError)
+    ) async throws(ResolvbarError)
 
-    func flushDNSCache(allowInteraction: Bool) async throws(ResolvBarError)
+    func flushDNSCache(allowInteraction: Bool) async throws(ResolvbarError)
 }
 
 public enum CodeSigningInspector {
@@ -63,7 +63,7 @@ public enum CodeSigningInspector {
 
 public enum HelperRegistrationManager {
     public static func daemonService() -> SMAppService {
-        SMAppService.daemon(plistName: ResolvBarConstants.launchDaemonPlistName)
+        SMAppService.daemon(plistName: ResolvbarConstants.launchDaemonPlistName)
     }
 
     public static func status() -> SMAppService.Status {
@@ -115,7 +115,7 @@ public actor HybridDNSBackend: DNSPrivilegeBackend {
         servers: [String],
         searchDomains: [String],
         allowInteraction: Bool
-    ) async throws(ResolvBarError) {
+    ) async throws(ResolvbarError) {
         if await shouldUseHelper() {
             try await helperBackend.applyDNS(
                 serviceID: serviceID,
@@ -136,7 +136,7 @@ public actor HybridDNSBackend: DNSPrivilegeBackend {
     public func resetToDHCP(
         serviceID: String,
         allowInteraction: Bool
-    ) async throws(ResolvBarError) {
+    ) async throws(ResolvbarError) {
         if await shouldUseHelper() {
             try await helperBackend.resetToDHCP(serviceID: serviceID, allowInteraction: allowInteraction)
         } else {
@@ -144,7 +144,7 @@ public actor HybridDNSBackend: DNSPrivilegeBackend {
         }
     }
 
-    public func flushDNSCache(allowInteraction: Bool) async throws(ResolvBarError) {
+    public func flushDNSCache(allowInteraction: Bool) async throws(ResolvbarError) {
         if await shouldUseHelper() {
             try await helperBackend.flushDNSCache(allowInteraction: allowInteraction)
         } else {

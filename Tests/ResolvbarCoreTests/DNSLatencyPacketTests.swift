@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import ResolvBarCore
+@testable import ResolvbarCore
 
 @Suite("DNSLatencyPacket")
 struct DNSLatencyPacketTests {
