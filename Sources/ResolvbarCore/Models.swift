@@ -297,11 +297,37 @@ public struct LatencyResult: Sendable, Equatable {
     public let profileID: UUID
     public let milliseconds: Double?
     public let failed: Bool
+    public let usedIPv6: Bool
 
-    public init(profileID: UUID, milliseconds: Double?, failed: Bool = false) {
+    public init(profileID: UUID, milliseconds: Double?, failed: Bool = false, usedIPv6: Bool = false) {
         self.profileID = profileID
         self.milliseconds = milliseconds
         self.failed = failed
+        self.usedIPv6 = usedIPv6
+    }
+}
+
+public enum WiFiRuleTarget: Codable, Sendable, Equatable, Hashable {
+    case automaticDHCP
+    case profile(UUID)
+}
+
+public struct WiFiRule: Codable, Sendable, Equatable, Identifiable {
+    public let id: UUID
+    public var ssid: String
+    public var target: WiFiRuleTarget
+    public var isEnabled: Bool
+
+    public init(
+        id: UUID = UUID(),
+        ssid: String,
+        target: WiFiRuleTarget,
+        isEnabled: Bool = true
+    ) {
+        self.id = id
+        self.ssid = ssid
+        self.target = target
+        self.isEnabled = isEnabled
     }
 }
 
@@ -324,17 +350,52 @@ public struct AppSettings: Codable, Sendable, Equatable {
     public var restoreOriginalDNSOnQuit: Bool
     public var menuBarDisplayStyle: MenuBarDisplayStyle
     public var preferredServiceID: String?
+    public var wifiAutoSwitchEnabled: Bool
+    public var wifiRules: [WiFiRule]
+    public var defaultWiFiTarget: WiFiRuleTarget?
+    public var checkForUpdatesAutomatically: Bool
 
     public init(
         pauseDurationMinutes: Int = 5,
         restoreOriginalDNSOnQuit: Bool = false,
         menuBarDisplayStyle: MenuBarDisplayStyle = .iconOnly,
-        preferredServiceID: String? = nil
+        preferredServiceID: String? = nil,
+        wifiAutoSwitchEnabled: Bool = false,
+        wifiRules: [WiFiRule] = [],
+        defaultWiFiTarget: WiFiRuleTarget? = nil,
+        checkForUpdatesAutomatically: Bool = false
     ) {
         self.pauseDurationMinutes = pauseDurationMinutes
         self.restoreOriginalDNSOnQuit = restoreOriginalDNSOnQuit
         self.menuBarDisplayStyle = menuBarDisplayStyle
         self.preferredServiceID = preferredServiceID
+        self.wifiAutoSwitchEnabled = wifiAutoSwitchEnabled
+        self.wifiRules = wifiRules
+        self.defaultWiFiTarget = defaultWiFiTarget
+        self.checkForUpdatesAutomatically = checkForUpdatesAutomatically
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case pauseDurationMinutes
+        case restoreOriginalDNSOnQuit
+        case menuBarDisplayStyle
+        case preferredServiceID
+        case wifiAutoSwitchEnabled
+        case wifiRules
+        case defaultWiFiTarget
+        case checkForUpdatesAutomatically
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.pauseDurationMinutes = try container.decodeIfPresent(Int.self, forKey: .pauseDurationMinutes) ?? 5
+        self.restoreOriginalDNSOnQuit = try container.decodeIfPresent(Bool.self, forKey: .restoreOriginalDNSOnQuit) ?? false
+        self.menuBarDisplayStyle = try container.decodeIfPresent(MenuBarDisplayStyle.self, forKey: .menuBarDisplayStyle) ?? .iconOnly
+        self.preferredServiceID = try container.decodeIfPresent(String.self, forKey: .preferredServiceID)
+        self.wifiAutoSwitchEnabled = try container.decodeIfPresent(Bool.self, forKey: .wifiAutoSwitchEnabled) ?? false
+        self.wifiRules = try container.decodeIfPresent([WiFiRule].self, forKey: .wifiRules) ?? []
+        self.defaultWiFiTarget = try container.decodeIfPresent(WiFiRuleTarget.self, forKey: .defaultWiFiTarget)
+        self.checkForUpdatesAutomatically = try container.decodeIfPresent(Bool.self, forKey: .checkForUpdatesAutomatically) ?? false
     }
 }
 

@@ -21,6 +21,13 @@ public final class DNSManager {
     public private(set) var latencies: [UUID: LatencyResult] = [:]
     public private(set) var isBenchmarking: Bool = false
     public private(set) var isApplying: Bool = false
+    public private(set) var isCustomDNSUnreachable: Bool = false
+    public private(set) var currentSSID: String?
+    public private(set) var locationAuthState: WiFiLocationAuthState = .notDetermined
+    public private(set) var pendingWiFiRuleSuggestion: (ssid: String, target: WiFiRuleTarget)?
+    public private(set) var availableUpdate: AppUpdateInfo?
+    public private(set) var isCheckingForUpdates: Bool = false
+    public private(set) var lastUpdateCheckStatus: String?
     public private(set) var backendMode: BackendMode = .authorizationFallback(reason: "Checking…")
     public private(set) var hasBackupForSelectedService: Bool = false
     public var settings: AppSettings {
@@ -37,10 +44,17 @@ public final class DNSManager {
     private let configuredDNSReader: @Sendable (String) -> DNSSnapshot
     private let effectiveDNSReader: @Sendable (String) -> DNSSnapshot
     private let latencyTester: DNSLatencyTester
+    private let reachabilityProbe: @Sendable ([String]) async -> Bool
+    private let customSSIDProvider: (@MainActor () -> String?)?
+    private let updateChecker: UpdateChecker
+    private var wifiSSIDMonitor: WiFiSSIDMonitor?
+    private var lastEvaluatedSSID: String?
     private var networkMonitor: NetworkMonitor?
     private var wakeObserver: (any NSObjectProtocol)?
     private var pauseTask: Task<Void, Never>?
     private var toastTask: Task<Void, Never>?
+    private var reachabilityTask: Task<Void, Never>?
+    private let autoProbeReachability: Bool
 
     public init(
         backend: any DNSPrivilegeBackend = HybridDNSBackend(),
@@ -51,6 +65,9 @@ public final class DNSManager {
         configuredDNSReader: @escaping @Sendable (String) -> DNSSnapshot = SystemConfigurationDNSEngine.readConfiguredDNS,
         effectiveDNSReader: @escaping @Sendable (String) -> DNSSnapshot = SystemConfigurationDNSEngine.readEffectiveDNS,
         latencyTester: DNSLatencyTester = DNSLatencyTester(),
+        reachabilityProbe: (@Sendable ([String]) async -> Bool)? = nil,
+        ssidProvider: (@MainActor () -> String?)? = nil,
+        updateChecker: UpdateChecker = UpdateChecker(),
         startNetworkMonitor: Bool = true
     ) {
         self.backend = backend
@@ -61,6 +78,12 @@ public final class DNSManager {
         self.configuredDNSReader = configuredDNSReader
         self.effectiveDNSReader = effectiveDNSReader
         self.latencyTester = latencyTester
+        self.reachabilityProbe = reachabilityProbe ?? { servers in
+            await latencyTester.isAnyServerReachable(servers: servers)
+        }
+        self.customSSIDProvider = ssidProvider
+        self.updateChecker = updateChecker
+        self.autoProbeReachability = startNetworkMonitor
         self.settings = Self.loadSettings(from: settingsFileURL)
         self.profiles = profileStore.load()
 
@@ -68,12 +91,24 @@ public final class DNSManager {
 
         Task {
             await refreshBackendMode()
+            if settings.wifiAutoSwitchEnabled {
+                refreshSSIDState()
+                await evaluateWiFiRuleIfNeeded(force: true)
+            }
+            if settings.checkForUpdatesAutomatically {
+                await checkForUpdates(force: false)
+            }
         }
 
         if startNetworkMonitor {
             let monitor = NetworkMonitor { [weak self] in
                 Task { @MainActor [weak self] in
                     self?.refreshNetworkState()
+                    self?.scheduleReachabilityCheck()
+                    if self?.settings.wifiAutoSwitchEnabled == true {
+                        self?.refreshSSIDState()
+                        await self?.evaluateWiFiRuleIfNeeded(force: false)
+                    }
                 }
             }
             monitor.start()
@@ -86,6 +121,7 @@ public final class DNSManager {
             ) { [weak self] _ in
                 Task { @MainActor [weak self] in
                     await self?.reconcilePauseAfterWake()
+                    self?.scheduleReachabilityCheck()
                 }
             }
         }
@@ -268,12 +304,17 @@ public final class DNSManager {
             }
             cancelPauseTimer()
             pauseState = .inactive
+            isCustomDNSUnreachable = false
+            pendingWiFiRuleSuggestion = nil
             configuredDNS = DNSSnapshot(servers: validatedServers, searchDomains: validatedDomains)
             effectiveDNS = configuredDNS
             activeProfileID = profile.id
             hasBackupForSelectedService = targets.contains { backupStore.backup(for: $0.id) != nil }
             let suffix = targets.count > 1 ? " (\(targets.count) interfaces)" : ""
             showToast(L10n.tr("Switched to \(profile.name)\(suffix)", fr: "Activé : \(profile.name)\(suffix)"))
+            if autoProbeReachability {
+                scheduleReachabilityCheck()
+            }
         } catch {
             refreshDNSForSelectedService()
             lastError = error.localizedDescription
@@ -298,6 +339,8 @@ public final class DNSManager {
             }
             cancelPauseTimer()
             pauseState = .inactive
+            isCustomDNSUnreachable = false
+            pendingWiFiRuleSuggestion = nil
             configuredDNS = DNSSnapshot()
             effectiveDNS = targets.first.map { effectiveDNSReader($0.id) } ?? DNSSnapshot()
             activeProfileID = nil
@@ -416,6 +459,7 @@ public final class DNSManager {
             configuredDNS = DNSSnapshot()
             effectiveDNS = targets.first.map { effectiveDNSReader($0.id) } ?? DNSSnapshot()
             activeProfileID = nil
+            isCustomDNSUnreachable = false
 
             let resumeAt = Date().addingTimeInterval(seconds)
             pauseState = .paused(
@@ -577,7 +621,57 @@ public final class DNSManager {
         pauseTask = nil
     }
 
-    // MARK: - Diagnostics
+    // MARK: - Diagnostics & Reachability
+
+    public var fastestBenchmarkProfile: (profile: DNSProfile, milliseconds: Double)? {
+        guard !isBenchmarking else { return nil }
+        var best: (DNSProfile, Double)?
+        for profile in profiles {
+            guard let result = latencies[profile.id], let ms = result.milliseconds else { continue }
+            if let current = best {
+                if ms < current.1 { best = (profile, ms) }
+            } else {
+                best = (profile, ms)
+            }
+        }
+        return best
+    }
+
+    public func selectFastestProfile() async {
+        guard let fastest = fastestBenchmarkProfile else { return }
+        await selectProfile(fastest.profile)
+    }
+
+    public func scheduleReachabilityCheck() {
+        reachabilityTask?.cancel()
+        guard isUsingCustomDNS, !pauseState.isPausedOrPending else {
+            isCustomDNSUnreachable = false
+            return
+        }
+        reachabilityTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(450))
+            guard let self, !Task.isCancelled else { return }
+            await self.checkActiveDNSReachability()
+        }
+    }
+
+    public func checkActiveDNSReachability() async {
+        guard isUsingCustomDNS, !pauseState.isPausedOrPending else {
+            isCustomDNSUnreachable = false
+            return
+        }
+        let servers = configuredDNS.servers
+        guard !servers.isEmpty else {
+            isCustomDNSUnreachable = false
+            return
+        }
+        let reachable = await reachabilityProbe(servers)
+        guard isUsingCustomDNS, !pauseState.isPausedOrPending, configuredDNS.servers == servers else {
+            isCustomDNSUnreachable = false
+            return
+        }
+        isCustomDNSUnreachable = !reachable
+    }
 
     public func runSpeedTest() async {
         guard !isBenchmarking else { return }
@@ -589,13 +683,22 @@ public final class DNSManager {
         let tester = latencyTester
         await withTaskGroup(of: LatencyResult.self) { group in
             for profile in currentProfiles {
-                guard let targetIP = profile.ipv4Servers.first ?? profile.ipv6Servers.first else {
+                guard !profile.ipv4Servers.isEmpty || !profile.ipv6Servers.isEmpty else {
                     continue
                 }
                 let profileID = profile.id
+                let v4 = profile.ipv4Servers
+                let v6 = profile.ipv6Servers
                 group.addTask {
-                    let ms = await tester.measureLatency(serverIP: targetIP)
-                    return LatencyResult(profileID: profileID, milliseconds: ms, failed: ms == nil)
+                    if let measured = await tester.measureProfileLatency(ipv4Servers: v4, ipv6Servers: v6) {
+                        return LatencyResult(
+                            profileID: profileID,
+                            milliseconds: measured.milliseconds,
+                            failed: false,
+                            usedIPv6: measured.usedIPv6
+                        )
+                    }
+                    return LatencyResult(profileID: profileID, milliseconds: nil, failed: true, usedIPv6: false)
                 }
             }
             for await result in group {
@@ -604,7 +707,190 @@ public final class DNSManager {
                 }
             }
         }
-        showToast(L10n.tr("Speed test complete", fr: "Test de latence terminé"))
+        if let fastest = fastestBenchmarkProfile {
+            showToast(L10n.tr(
+                "Fastest: \(fastest.profile.name) (\(Int(fastest.milliseconds.rounded())) ms)",
+                fr: "Plus rapide : \(fastest.profile.name) (\(Int(fastest.milliseconds.rounded())) ms)"
+            ))
+        } else {
+            showToast(L10n.tr("Speed test complete", fr: "Test de latence terminé"))
+        }
+    }
+
+    // MARK: - Wi-Fi Rules (Opt-in SSID Auto-Switch)
+
+    private func ensureWiFiMonitor() -> WiFiSSIDMonitor {
+        if let wifiSSIDMonitor { return wifiSSIDMonitor }
+        let monitor = WiFiSSIDMonitor { [weak self] in
+            self?.refreshSSIDState()
+            Task { @MainActor [weak self] in
+                await self?.evaluateWiFiRuleIfNeeded(force: true)
+            }
+        }
+        self.wifiSSIDMonitor = monitor
+        return monitor
+    }
+
+    public func setWiFiAutoSwitchEnabled(_ enabled: Bool) {
+        settings.wifiAutoSwitchEnabled = enabled
+        if enabled {
+            if customSSIDProvider == nil {
+                let monitor = ensureWiFiMonitor()
+                monitor.requestLocationAuthorizationIfNeeded()
+                locationAuthState = monitor.authorizationState
+            }
+            refreshSSIDState()
+            Task { await evaluateWiFiRuleIfNeeded(force: true) }
+        } else {
+            pendingWiFiRuleSuggestion = nil
+            lastEvaluatedSSID = nil
+            currentSSID = nil
+        }
+    }
+
+    public func requestWiFiLocationPermission() {
+        let monitor = ensureWiFiMonitor()
+        monitor.requestLocationAuthorizationIfNeeded()
+        locationAuthState = monitor.authorizationState
+        refreshSSIDState()
+    }
+
+    public func refreshSSIDState() {
+        guard settings.wifiAutoSwitchEnabled else {
+            currentSSID = nil
+            return
+        }
+        if let customSSIDProvider {
+            currentSSID = customSSIDProvider()
+            locationAuthState = .authorized
+        } else {
+            let monitor = ensureWiFiMonitor()
+            locationAuthState = monitor.authorizationState
+            currentSSID = monitor.currentSSID()
+        }
+    }
+
+    public func addWiFiRule(ssid: String, target: WiFiRuleTarget) {
+        let trimmed = ssid.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        if let idx = settings.wifiRules.firstIndex(where: { $0.ssid.caseInsensitiveCompare(trimmed) == .orderedSame }) {
+            settings.wifiRules[idx].target = target
+            settings.wifiRules[idx].isEnabled = true
+        } else {
+            settings.wifiRules.append(WiFiRule(ssid: trimmed, target: target, isEnabled: true))
+        }
+        Task { await evaluateWiFiRuleIfNeeded(force: true) }
+    }
+
+    public func deleteWiFiRule(id: UUID) {
+        settings.wifiRules.removeAll { $0.id == id }
+    }
+
+    public func toggleWiFiRule(id: UUID) {
+        guard let idx = settings.wifiRules.firstIndex(where: { $0.id == id }) else { return }
+        settings.wifiRules[idx].isEnabled.toggle()
+        Task { await evaluateWiFiRuleIfNeeded(force: true) }
+    }
+
+    public func resolveWiFiTarget(for ssid: String) -> WiFiRuleTarget? {
+        if let matched = settings.wifiRules.first(where: {
+            $0.isEnabled && $0.ssid.caseInsensitiveCompare(ssid) == .orderedSame
+        }) {
+            return matched.target
+        }
+        return settings.defaultWiFiTarget
+    }
+
+    public func targetDisplayName(_ target: WiFiRuleTarget) -> String {
+        switch target {
+        case .automaticDHCP:
+            return L10n.tr("Automatic (DHCP)", fr: "Automatique (DHCP)")
+        case .profile(let id):
+            return profiles.first { $0.id == id }?.name ?? L10n.tr("Unknown Profile", fr: "Profil inconnu")
+        }
+    }
+
+    public func evaluateWiFiRuleIfNeeded(force: Bool = false) async {
+        guard settings.wifiAutoSwitchEnabled, !pauseState.isPausedOrPending else { return }
+        guard let ssid = currentSSID, !ssid.isEmpty else { return }
+        if !force && lastEvaluatedSSID?.caseInsensitiveCompare(ssid) == .orderedSame {
+            return
+        }
+        lastEvaluatedSSID = ssid
+
+        guard let target = resolveWiFiTarget(for: ssid) else {
+            pendingWiFiRuleSuggestion = nil
+            return
+        }
+
+        switch target {
+        case .automaticDHCP:
+            if !isUsingCustomDNS {
+                pendingWiFiRuleSuggestion = nil
+                return
+            }
+        case .profile(let profileID):
+            if activeProfileID == profileID {
+                pendingWiFiRuleSuggestion = nil
+                return
+            }
+            guard profiles.contains(where: { $0.id == profileID }) else {
+                pendingWiFiRuleSuggestion = nil
+                return
+            }
+        }
+
+        if backendMode.isPrivilegedHelper {
+            pendingWiFiRuleSuggestion = nil
+            await applyWiFiTarget(target)
+        } else {
+            pendingWiFiRuleSuggestion = (ssid: ssid, target: target)
+        }
+    }
+
+    public func applyPendingWiFiSuggestion() async {
+        guard let suggestion = pendingWiFiRuleSuggestion else { return }
+        pendingWiFiRuleSuggestion = nil
+        await applyWiFiTarget(suggestion.target)
+    }
+
+    public func dismissPendingWiFiSuggestion() {
+        pendingWiFiRuleSuggestion = nil
+    }
+
+    private func applyWiFiTarget(_ target: WiFiRuleTarget) async {
+        switch target {
+        case .automaticDHCP:
+            await selectAutomaticDHCP()
+        case .profile(let id):
+            if let profile = profiles.first(where: { $0.id == id }) {
+                await selectProfile(profile)
+            }
+        }
+    }
+
+    // MARK: - Updates
+
+    public func checkForUpdates(force: Bool = true) async {
+        guard !isCheckingForUpdates else { return }
+        isCheckingForUpdates = true
+        defer { isCheckingForUpdates = false }
+
+        let outcome = await updateChecker.check(currentVersion: ResolvbarConstants.appVersion, force: force)
+        switch outcome {
+        case .updateAvailable(let info):
+            availableUpdate = info
+            lastUpdateCheckStatus = L10n.tr("v\(info.version) available", fr: "v\(info.version) disponible")
+        case .upToDate:
+            availableUpdate = nil
+            lastUpdateCheckStatus = L10n.tr("Up to date (v\(ResolvbarConstants.appVersion))", fr: "À jour (v\(ResolvbarConstants.appVersion))")
+        case .skipped:
+            break
+        case .failed:
+            if force {
+                lastUpdateCheckStatus = L10n.tr("Could not check for updates", fr: "Impossible de vérifier les mises à jour")
+            }
+        }
     }
 
     public func flushDNSCache() async {
@@ -719,6 +1005,8 @@ public final class DNSManager {
 
     public func handleApplicationWillTerminate() async {
         cancelPauseTimer()
+        reachabilityTask?.cancel()
+        reachabilityTask = nil
         networkMonitor?.stop()
         if let wakeObserver {
             NSWorkspace.shared.notificationCenter.removeObserver(wakeObserver)

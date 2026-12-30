@@ -40,7 +40,14 @@ struct MenuBarPopoverView: View {
         .frame(width: 320, alignment: .top)
         .onAppear {
             manager.refreshNetworkState()
-            Task { await manager.refreshBackendMode() }
+            manager.scheduleReachabilityCheck()
+            Task {
+                await manager.refreshBackendMode()
+                if manager.settings.wifiAutoSwitchEnabled {
+                    manager.refreshSSIDState()
+                    await manager.evaluateWiFiRuleIfNeeded(force: false)
+                }
+            }
         }
     }
 
@@ -197,34 +204,44 @@ struct MenuBarPopoverView: View {
     }
 
     private var captivePortalActionRow: some View {
-        Button {
+        let unreachable = manager.isCustomDNSUnreachable
+        return Button {
             Task { await manager.pauseForCaptivePortal() }
         } label: {
             HStack(spacing: 8) {
-                Image(systemName: "wifi.exclamationmark")
+                Image(systemName: unreachable ? "exclamationmark.triangle.fill" : "wifi.exclamationmark")
                     .font(.system(size: 12.5, weight: .medium))
                     .foregroundStyle(.orange)
-                Text(L10n.tr(
-                    "Pause DNS · \(manager.settings.pauseDurationMinutes) min",
-                    fr: "Pause DNS · \(manager.settings.pauseDurationMinutes) min"
-                ))
-                    .font(.system(size: 12, weight: .medium))
+                Text(unreachable
+                     ? L10n.tr(
+                         "DNS unreachable — Pause \(manager.settings.pauseDurationMinutes) min",
+                         fr: "DNS injoignable — Pause \(manager.settings.pauseDurationMinutes) min"
+                     )
+                     : L10n.tr(
+                         "Pause DNS · \(manager.settings.pauseDurationMinutes) min",
+                         fr: "Pause DNS · \(manager.settings.pauseDurationMinutes) min"
+                     ))
+                    .font(.system(size: 12, weight: unreachable ? .semibold : .medium))
                     .foregroundStyle(.primary)
+                    .lineLimit(1)
                 Spacer()
                 Image(systemName: "pause.fill")
                     .font(.system(size: 10))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(unreachable ? .orange : .secondary)
             }
             .padding(.horizontal, 14)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(unreachable ? Color.orange.opacity(0.11) : Color.clear)
             .contentShape(Rectangle())
         }
-        .buttonStyle(PopoverRowButtonStyle(isSelected: false, verticalInset: 4))
+        .buttonStyle(PopoverRowButtonStyle(isSelected: false, verticalInset: unreachable ? 0 : 4))
         .disabled(manager.isApplying)
         .help(L10n.tr("Temporarily switch to DHCP (e.g. hotel/café Wi-Fi portals)", fr: "Basculer temporairement en DHCP (ex. portail Wi-Fi d'hôtel/café)"))
         .onHover { hovering in
             hoveredHint = hovering
-                ? L10n.tr("Temporarily use DHCP for captive Wi-Fi portals", fr: "Passer temporairement en DHCP (portail Wi-Fi)")
+                ? (unreachable
+                   ? L10n.tr("Port 53 appears blocked — pause custom DNS to use Wi-Fi", fr: "Le port 53 semble bloqué — mettre en pause pour débloquer le Wi-Fi")
+                   : L10n.tr("Temporarily use DHCP for captive Wi-Fi portals", fr: "Passer temporairement en DHCP (portail Wi-Fi)"))
                 : nil
         }
     }
@@ -422,7 +439,9 @@ struct MenuBarPopoverView: View {
                 Circle()
                     .fill(color)
                     .frame(width: 5, height: 5)
-                Text("\(Int(ms.rounded())) ms")
+                Text(result.usedIPv6
+                     ? "\(Int(ms.rounded())) ms · v6"
+                     : "\(Int(ms.rounded())) ms")
                     .font(.system(size: 10, weight: .medium, design: .monospaced))
                     .foregroundStyle(.primary)
             }
@@ -574,6 +593,60 @@ struct MenuBarPopoverView: View {
             .padding(.horizontal, 14)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.primary.opacity(0.035))
+        } else if let suggestion = manager.pendingWiFiRuleSuggestion {
+            HStack(spacing: 6) {
+                Image(systemName: "wifi")
+                    .foregroundStyle(.blue)
+                    .font(.system(size: 10.5))
+                Text("\(suggestion.ssid) → \(manager.targetDisplayName(suggestion.target))")
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                Spacer(minLength: 4)
+                Button(L10n.tr("Apply", fr: "Activer")) {
+                    Task { await manager.applyPendingWiFiSuggestion() }
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.mini)
+                .disabled(manager.isApplying)
+                Button {
+                    manager.dismissPendingWiFiSuggestion()
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 14)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color.blue.opacity(0.09))
+        } else if let fastest = manager.fastestBenchmarkProfile,
+                  fastest.profile.id != manager.activeProfileID {
+            HStack(spacing: 6) {
+                Image(systemName: "bolt.fill")
+                    .foregroundStyle(.green)
+                    .font(.system(size: 10))
+                Text(L10n.tr(
+                    "Fastest: \(fastest.profile.name) (\(Int(fastest.milliseconds.rounded())) ms)",
+                    fr: "Plus rapide : \(fastest.profile.name) (\(Int(fastest.milliseconds.rounded())) ms)"
+                ))
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                Spacer(minLength: 4)
+                Button(L10n.tr("Use", fr: "Activer")) {
+                    Task { await manager.selectFastestProfile() }
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.mini)
+                .disabled(manager.isApplying)
+            }
+            .padding(.horizontal, 14)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color.green.opacity(0.09))
         } else {
             HStack(spacing: 6) {
                 Circle()

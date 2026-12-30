@@ -11,8 +11,14 @@ actor MockDNSBackend: DNSPrivilegeBackend {
     var nextApplyError: ResolvbarError?
     var currentSnapshots: [String: DNSSnapshot] = [:]
 
+    var mockedMode: BackendMode = .authorizationFallback(reason: "Mock backend for tests")
+
     var mode: BackendMode {
-        .authorizationFallback(reason: "Mock backend for tests")
+        mockedMode
+    }
+
+    func setMode(_ newMode: BackendMode) {
+        mockedMode = newMode
     }
 
     func seedSnapshot(_ snapshot: DNSSnapshot, for serviceID: String) {
@@ -361,5 +367,158 @@ struct DNSManagerTests {
         manager.settings.restoreOriginalDNSOnQuit = true
         await manager.handleApplicationWillTerminate()
         #expect(backupStore.backup(for: "SVC-WIFI") == nil)
+    }
+
+    @Test func wifiRulesAutoSwitchInHelperModeAndSuggestInFallbackMode() async throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("resolvbar-wifi-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let wifi = NetworkServiceDescriptor(id: "SVC-WIFI", name: "Wi-Fi", bsdName: "en0", interfaceType: "IEEE80211", isPrimary: true, isActive: true)
+        let backend = MockDNSBackend()
+        @MainActor final class SSIDBox {
+            var value: String? = "Home-WiFi"
+        }
+        let ssidBox = SSIDBox()
+
+        let manager = DNSManager(
+            backend: backend,
+            profileStore: ProfileStore(fileURL: dir.appendingPathComponent("profiles.json")),
+            backupStore: DNSBackupStore(fileURL: dir.appendingPathComponent("backup.json")),
+            settingsFileURL: dir.appendingPathComponent("settings.json"),
+            serviceProvider: { [wifi] },
+            configuredDNSReader: { _ in DNSSnapshot() },
+            effectiveDNSReader: { _ in DNSSnapshot() },
+            ssidProvider: { ssidBox.value },
+            startNetworkMonitor: false
+        )
+
+        // Opt-in by default
+        #expect(manager.settings.wifiAutoSwitchEnabled == false)
+
+        let cloudflare = try #require(manager.profiles.first { $0.name == "Cloudflare" })
+        let quad9 = try #require(manager.profiles.first { $0.name == "Quad9" })
+        manager.settings.wifiAutoSwitchEnabled = true
+        manager.settings.wifiRules = [WiFiRule(ssid: "Home-WiFi", target: .profile(cloudflare.id))]
+        manager.settings.defaultWiFiTarget = .profile(quad9.id)
+
+        // Fallback mode: surfaces non-intrusive 1-click suggestion without triggering background Touch ID prompt
+        manager.refreshSSIDState()
+        await manager.evaluateWiFiRuleIfNeeded(force: true)
+        #expect(manager.pendingWiFiRuleSuggestion?.ssid == "Home-WiFi")
+        #expect(manager.pendingWiFiRuleSuggestion?.target == .profile(cloudflare.id))
+        #expect(await backend.appliedCalls.isEmpty)
+
+        // User clicks Apply -> applies Cloudflare
+        await manager.applyPendingWiFiSuggestion()
+        #expect(manager.activeProfileID == cloudflare.id)
+        #expect(manager.pendingWiFiRuleSuggestion == nil)
+
+        // Privileged helper mode: auto-switches silently to "Everywhere else" fallback on unknown Wi-Fi
+        await backend.setMode(.privilegedHelper(version: "1.2.0"))
+        await manager.refreshBackendMode()
+        ssidBox.value = "Cafe-Guest"
+        manager.refreshSSIDState()
+        await manager.evaluateWiFiRuleIfNeeded(force: false)
+        #expect(manager.activeProfileID == quad9.id)
+        #expect(manager.pendingWiFiRuleSuggestion == nil)
+    }
+
+    @Test func detectsBlockedCustomDNSAndClearsOnPause() async throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("resolvbar-reach-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let wifi = NetworkServiceDescriptor(id: "SVC-WIFI", name: "Wi-Fi", bsdName: "en0", interfaceType: "IEEE80211", isPrimary: true, isActive: true)
+        let backend = MockDNSBackend()
+        let manager = DNSManager(
+            backend: backend,
+            profileStore: ProfileStore(fileURL: dir.appendingPathComponent("profiles.json")),
+            backupStore: DNSBackupStore(fileURL: dir.appendingPathComponent("backup.json")),
+            settingsFileURL: dir.appendingPathComponent("settings.json"),
+            serviceProvider: { [wifi] },
+            configuredDNSReader: { _ in DNSSnapshot() },
+            effectiveDNSReader: { _ in DNSSnapshot() },
+            reachabilityProbe: { _ in false },
+            startNetworkMonitor: false
+        )
+
+        let cloudflare = try #require(manager.profiles.first { $0.name == "Cloudflare" })
+        await manager.selectProfile(cloudflare)
+        await manager.checkActiveDNSReachability()
+        #expect(manager.isCustomDNSUnreachable == true)
+
+        await manager.pauseForCaptivePortal(durationSeconds: 300)
+        #expect(manager.isCustomDNSUnreachable == false)
+    }
+
+    @Test func decodesLegacySettingsJSONWithoutNewFields() throws {
+        let legacyJSON = #"{"pauseDurationMinutes":10,"restoreOriginalDNSOnQuit":true,"menuBarDisplayStyle":"iconAndName"}"#
+        let decoded = try JSONDecoder().decode(AppSettings.self, from: Data(legacyJSON.utf8))
+        #expect(decoded.pauseDurationMinutes == 10)
+        #expect(decoded.restoreOriginalDNSOnQuit == true)
+        #expect(decoded.menuBarDisplayStyle == .iconAndName)
+        #expect(decoded.wifiAutoSwitchEnabled == false)
+        #expect(decoded.wifiRules.isEmpty)
+        #expect(decoded.defaultWiFiTarget == nil)
+        #expect(decoded.checkForUpdatesAutomatically == false)
+    }
+}
+
+@Suite("UpdateChecker")
+struct UpdateCheckerTests {
+    @Test func comparesSemanticVersions() {
+        #expect(UpdateChecker.isVersion("1.2.1", newerThan: "1.2.0"))
+        #expect(UpdateChecker.isVersion("1.10.0", newerThan: "1.2.0"))
+        #expect(UpdateChecker.isVersion("2.0.0", newerThan: "1.9.9"))
+        #expect(!UpdateChecker.isVersion("1.2.0", newerThan: "1.2.0"))
+        #expect(!UpdateChecker.isVersion("1.1.9", newerThan: "1.2.0"))
+    }
+
+    @Test func validatesGitHubURLsStrictly() {
+        let validJSON = """
+        {
+          "tag_name": "v1.3.0",
+          "html_url": "https://github.com/mosdevstudio/resolvbar/releases/tag/v1.3.0",
+          "assets": [
+            {
+              "name": "Resolvbar-1.3.0.dmg",
+              "browser_download_url": "https://github.com/mosdevstudio/resolvbar/releases/download/v1.3.0/Resolvbar-1.3.0.dmg"
+            }
+          ]
+        }
+        """
+        let parsed = UpdateChecker.parseUpdate(from: Data(validJSON.utf8), currentVersion: "1.2.0")
+        #expect(parsed?.version == "1.3.0")
+        #expect(parsed?.downloadURL.absoluteString.hasSuffix("Resolvbar-1.3.0.dmg") == true)
+
+        let spoofedJSON = """
+        {
+          "tag_name": "v1.3.0",
+          "html_url": "https://evil.example/mosdevstudio/resolvbar/releases/tag/v1.3.0"
+        }
+        """
+        #expect(UpdateChecker.parseUpdate(from: Data(spoofedJSON.utf8), currentVersion: "1.2.0") == nil)
+    }
+
+    @Test func launchAtLoginFallbackWritesAndRemovesPlist() throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("resolvbar-login-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let plistURL = dir.appendingPathComponent("com.resolvbar.app.launchatlogin.plist")
+        try LaunchAtLoginManager.setEnabled(true, agentURL: plistURL, executablePath: "/usr/bin/true")
+        #expect(FileManager.default.fileExists(atPath: plistURL.path))
+
+        let data = try Data(contentsOf: plistURL)
+        let dict = try #require(PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any])
+        #expect(dict["RunAtLoad"] as? Bool == true)
+        #expect(dict["ProgramArguments"] as? [String] == ["/usr/bin/true"])
+
+        try LaunchAtLoginManager.setEnabled(false, agentURL: plistURL)
+        #expect(!FileManager.default.fileExists(atPath: plistURL.path))
     }
 }

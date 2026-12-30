@@ -84,12 +84,14 @@ Built strictly with Apple system frameworks (Swift 6, SwiftUI, `SystemConfigurat
 
 - **One-Click DNS Switching** — Toggle between Automatic (DHCP), default presets (**Cloudflare**, **Quad9**, **AdGuard DNS**, **Google Public DNS**), and unlimited custom IPv4/IPv6 + Search Domain profiles.
 - **Curated Preset Catalog in Settings** — Browse and add trusted public resolvers in one click (**Cloudflare Security & Family**, **Mullvad DNS & Adblock**, **Control D**, **NextDNS**, **OpenDNS & FamilyShield**, **AdGuard Family**, **CleanBrowsing**) filtered by Privacy, Ad-Blocking, Security, or Family — without cluttering your menu bar popover.
+- **Wi-Fi Rules (Opt-In SSID Auto-Switch)** — Match DNS profiles to specific Wi-Fi networks (e.g. *Home → Pi-hole*, *Office → Internal DNS*, *Everywhere else → Cloudflare*). **100% opt-in**: Location permission is only requested if you enable this feature in Settings, strictly to read the local Wi-Fi SSID.
+- **Blocked DNS & Captive Portal Detection** — Automatically detects when a Wi-Fi network blocks port 53 or intercepts DNS and highlights a one-click **DNS unreachable — Pause 5 min** action right in the popover.
 - **Captive Portal Pause (5 min)** — Temporarily drops back to DHCP with a live countdown (`+5m` / `Resume`) and automatically restores your custom DNS when the timer ends.
 - **Multi-Interface & All Active Mode** — Auto-detects the primary interface (Wi-Fi, Ethernet, USB LAN) via `SCDynamicStore`, lets you target a single interface or switch **All Active Interfaces** at once, and shows active DNS info on menu bar hover.
 - **Zero-Prompt Privileged Helper (`SMAppService` + XPC)** — Instant switching with zero password prompts when signed, plus automatic native `SCPreferencesCreateWithAuthorization` (Touch ID / Admin) fallback when unsigned.
-- **Built-in DNS Speed Test** — Measures real UDP DNS query round-trip latency (ms) across all profiles in parallel with live per-row results.
-- **One-Click DNS Cache Flush** — Clears macOS DNS cache directly (`mDNSResponder` `SIGHUP` via `libproc` in helper mode, or `/usr/bin/dscacheutil -flushcache` in fallback mode).
-- **Safe Takeover & Atomic Backup** — Saves your pre-Resolvbar DNS configuration locally (`0600` permissions) before the first change, with one-click **Restore Original DNS** in Settings.
+- **Built-in DNS Speed Test (IPv4 + IPv6 Fallback)** — Measures real UDP DNS query round-trip latency (ms) in parallel, automatically falls back to IPv6 on IPv6-only networks, and offers a one-click **Use Fastest** action in the status bar.
+- **One-Click DNS Cache Flush & Safe Backup** — Clears macOS DNS cache directly (`mDNSResponder` `SIGHUP` via `libproc` in helper mode, or `/usr/bin/dscacheutil -flushcache` in fallback mode) and preserves your pre-Resolvbar DNS locally (`0600` permissions).
+- **Read-Only Update Checker** — Optional on-demand or launch check against GitHub Releases in *Settings → About* (off by default to preserve zero background network activity).
 
 ## Why Trust Resolvbar?
 

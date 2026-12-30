@@ -84,12 +84,14 @@ Construit uniquement avec les frameworks système Apple (Swift 6, SwiftUI, `Syst
 
 - **Changement de DNS en 1 clic** — Basculez entre Automatique (DHCP), les profils par défaut (**Cloudflare**, **Quad9**, **AdGuard DNS**, **Google Public DNS**) et vos profils personnalisés IPv4/IPv6 + Search Domains illimités.
 - **Catalogue de presets dans les Réglages** — Ajoutez en un clic des résolveurs publics fiables (**Cloudflare Security & Family**, **Mullvad DNS & Adblock**, **Control D**, **NextDNS**, **OpenDNS & FamilyShield**, **AdGuard Family**, **CleanBrowsing**) filtrables par Confidentialité, Anti-pub, Sécurité ou Famille — sans surcharger le menu principal.
-- **Pause portail captif (5 min)** — Repasse temporairement en DHCP avec un compte à rebours (`+5m` / `Resume`) et réactive automatiquement votre DNS personnalisé à la fin.
-- **Multi-interfaces & mode « All Active »** — Détecte automatiquement l'interface principale (Wi-Fi, Ethernet, USB LAN) via `SCDynamicStore`, permet de cibler une interface ou **toutes les interfaces actives en même temps**, avec tooltip détaillé au survol de l'icône.
+- **Règles par Wi-Fi (Auto-switch par SSID, 100 % opt-in)** — Associez un profil DNS à chaque réseau Wi-Fi (ex. *Maison → Pi-hole*, *Bureau → DNS interne*, *Partout ailleurs → Cloudflare*). La permission Localisation n'est demandée que si vous activez l'option dans les Réglages, uniquement pour lire le SSID localement.
+- **Détection de DNS bloqué / portail captif** — Détecte automatiquement lorsqu'un Wi-Fi bloque le port 53 ou intercepte le DNS et propose **DNS injoignable — Pause 5 min** en 1 clic.
+- **Pause portail captif (5 min)** — Repasse temporairement en DHCP avec un compte à rebours (`+5m` / `Reprendre`) et réactive automatiquement votre DNS personnalisé à la fin.
+- **Multi-interfaces & mode « Tout »** — Détecte automatiquement l'interface principale (Wi-Fi, Ethernet, USB LAN) via `SCDynamicStore`, permet de cibler une interface ou **toutes les interfaces actives**, avec tooltip détaillé au survol de l'icône.
 - **Helper privilégié sans mot de passe (`SMAppService` + XPC)** — Changement instantané sans prompt une fois signé, avec fallback natif `SCPreferencesCreateWithAuthorization` (Touch ID / Admin) lorsque l'app n'est pas signée.
-- **Test de vitesse DNS intégré** — Mesure en parallèle la latence UDP réelle (ms) de tous vos profils avec affichage progressif.
-- **Flush du cache DNS en 1 clic** — Vide immédiatement le cache DNS macOS (`SIGHUP` sur `/usr/sbin/mDNSResponder` via `libproc` avec le helper, ou `/usr/bin/dscacheutil -flushcache` en fallback).
-- **Backup atomique & restauration sûre** — Sauvegarde votre configuration DNS initiale localement (`0600`) avant la première modification, avec restauration en 1 clic dans les Réglages.
+- **Test de vitesse IPv4 + fallback IPv6** — Mesure la latence UDP réelle (ms) en parallèle, bascule automatiquement sur l'IPv6 si l'IPv4 timeout, et propose d'activer le plus rapide en 1 clic.
+- **Flush du cache DNS & sauvegarde atomique** — Vide immédiatement le cache DNS macOS et sauvegarde votre configuration initiale localement (`0600`).
+- **Vérification des mises à jour** — Vérification read-only sur GitHub Releases dans *Réglages → À propos* (à la demande ou optionnelle au lancement).
 
 ## Sécurité & transparence
 

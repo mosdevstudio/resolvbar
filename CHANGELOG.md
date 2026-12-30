@@ -2,6 +2,17 @@
 
 All notable changes to Resolvbar are documented in this file.
 
+## [1.2.0] - 2026-12-30
+
+### Added
+- **Wi-Fi Rules (Opt-In SSID Auto-Switch)**: assign DNS profiles (or Automatic DHCP) to specific Wi-Fi SSIDs plus an optional *"Everywhere else"* fallback in *Settings → Wi-Fi*. Strictly 100% opt-in — `CLLocationManager` is never initialized unless enabled. Switches silently when the privileged helper is active, or displays a clean 1-click prompt in the popover status bar in Touch ID fallback mode.
+- **Blocked DNS / Captive Portal Detection**: probes active custom DNS servers on network changes and popover open; when port 53 is blocked or intercepted, highlights a 1-click **DNS unreachable — Pause 5 min** action directly inside the fixed-height action slot.
+- **Speed Test IPv6 Fallback & "Use Fastest"**: automatically falls back to testing a profile's IPv6 server if IPv4 times out (tagging the pill with `v6`), and offers a 1-click **Use** button in the inline status bar to activate the fastest measured resolver.
+- **Read-Only GitHub Releases Update Checker**: on-demand **Check for Updates** button and opt-in auto-check toggle in *Settings → About* with strict `https://github.com/mosdevstudio/resolvbar/` URL validation.
+
+### Fixed
+- **Launch at Login on ad-hoc signed builds**: added a clean user `LaunchAgent` fallback (`~/Library/LaunchAgents/com.resolvbar.app.launchatlogin.plist`, `0600`) when `SMAppService.mainApp.register()` returns `Operation not permitted` on unsigned/ad-hoc builds.
+
 ## [1.1.0] - 2026-12-30
 
 ### Added

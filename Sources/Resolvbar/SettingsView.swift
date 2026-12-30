@@ -13,6 +13,11 @@ struct SettingsView: View {
                     Label(L10n.tr("Profiles", fr: "Profils"), systemImage: "list.bullet.rectangle")
                 }
 
+            WiFiRulesSettingsView(manager: manager)
+                .tabItem {
+                    Label("Wi-Fi", systemImage: "wifi")
+                }
+
             GeneralSettingsTab(manager: manager)
                 .tabItem {
                     Label(L10n.tr("General", fr: "Général"), systemImage: "gearshape")
@@ -23,18 +28,18 @@ struct SettingsView: View {
                     Label(L10n.tr("Security", fr: "Sécurité"), systemImage: "lock.shield")
                 }
 
-            AboutSettingsTab()
+            AboutSettingsTab(manager: manager)
                 .tabItem {
                     Label(L10n.tr("About", fr: "À propos"), systemImage: "info.circle")
                 }
         }
-        .frame(width: 540, height: 420)
+        .frame(width: 560, height: 440)
     }
 }
 
 private struct GeneralSettingsTab: View {
     @Bindable var manager: DNSManager
-    @State private var launchAtLogin = (SMAppService.mainApp.status == .enabled)
+    @State private var launchAtLogin = LaunchAtLoginManager.isEnabled
     @State private var launchError: String?
 
     private var launchAtLoginBinding: Binding<Bool> {
@@ -42,16 +47,12 @@ private struct GeneralSettingsTab: View {
             get: { launchAtLogin },
             set: { enabled in
                 do {
-                    if enabled {
-                        try SMAppService.mainApp.register()
-                    } else {
-                        try SMAppService.mainApp.unregister()
-                    }
+                    try LaunchAtLoginManager.setEnabled(enabled)
                     launchError = nil
-                    launchAtLogin = (SMAppService.mainApp.status == .enabled)
+                    launchAtLogin = LaunchAtLoginManager.isEnabled
                 } catch {
                     launchError = error.localizedDescription
-                    launchAtLogin = (SMAppService.mainApp.status == .enabled)
+                    launchAtLogin = LaunchAtLoginManager.isEnabled
                 }
             }
         )
@@ -89,10 +90,10 @@ private struct GeneralSettingsTab: View {
         .formStyle(.grouped)
         .padding(8)
         .onAppear {
-            launchAtLogin = (SMAppService.mainApp.status == .enabled)
+            launchAtLogin = LaunchAtLoginManager.isEnabled
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            launchAtLogin = (SMAppService.mainApp.status == .enabled)
+            launchAtLogin = LaunchAtLoginManager.isEnabled
         }
     }
 }
@@ -210,12 +211,14 @@ private struct SecuritySettingsTab: View {
 }
 
 private struct AboutSettingsTab: View {
+    @Bindable var manager: DNSManager
+
     var body: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 12) {
             Image(nsImage: NSApp.applicationIconImage)
                 .resizable()
                 .interpolation(.high)
-                .frame(width: 68, height: 68)
+                .frame(width: 64, height: 64)
 
             VStack(spacing: 4) {
                 Text("Resolvbar")
@@ -234,7 +237,45 @@ private struct AboutSettingsTab: View {
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 380)
 
-            Divider().frame(maxWidth: 320)
+            VStack(spacing: 6) {
+                HStack(spacing: 10) {
+                    Button {
+                        Task { await manager.checkForUpdates(force: true) }
+                    } label: {
+                        HStack(spacing: 6) {
+                            if manager.isCheckingForUpdates {
+                                ProgressView().controlSize(.mini)
+                            }
+                            Text(L10n.tr("Check for Updates", fr: "Vérifier les mises à jour"))
+                        }
+                    }
+                    .controlSize(.small)
+                    .disabled(manager.isCheckingForUpdates)
+
+                    if let update = manager.availableUpdate {
+                        Link(
+                            L10n.tr("Download v\(update.version)", fr: "Télécharger v\(update.version)"),
+                            destination: update.releasePageURL
+                        )
+                        .font(.caption.weight(.semibold))
+                    } else if let status = manager.lastUpdateCheckStatus {
+                        Text(status)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+
+                Toggle(
+                    L10n.tr("Check automatically on launch (GitHub Releases)", fr: "Vérifier automatiquement au lancement (GitHub Releases)"),
+                    isOn: $manager.settings.checkForUpdatesAutomatically
+                )
+                .font(.caption)
+                .toggleStyle(.checkbox)
+                .foregroundStyle(.secondary)
+            }
+            .padding(.top, 2)
+
+            Divider().frame(maxWidth: 340)
 
             HStack(spacing: 16) {
                 Link("GitHub", destination: URL(string: "https://github.com/mosdevstudio/resolvbar")!)
@@ -252,7 +293,7 @@ private struct AboutSettingsTab: View {
 
             Spacer()
         }
-        .padding(.top, 28)
+        .padding(.top, 22)
         .padding(.horizontal, 20)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

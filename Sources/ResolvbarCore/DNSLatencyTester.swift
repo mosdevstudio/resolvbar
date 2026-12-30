@@ -73,16 +73,68 @@ public struct DNSLatencyTester: Sendable {
         }
     }
 
+    /// Measures a profile's latency, trying IPv4 first and automatically falling back to IPv6
+    /// when IPv4 is unavailable or times out (e.g. IPv6-only networks).
+    public func measureProfileLatency(
+        ipv4Servers: [String],
+        ipv6Servers: [String],
+        timeout: Duration = .seconds(2)
+    ) async -> (milliseconds: Double, usedIPv6: Bool)? {
+        if let v4 = ipv4Servers.first {
+            if let ms = await measureLatency(serverIP: v4, timeout: timeout) {
+                return (ms, false)
+            }
+        }
+        if let v6 = ipv6Servers.first {
+            if let ms = await measureLatency(serverIP: v6, timeout: timeout) {
+                return (ms, true)
+            }
+        }
+        return nil
+    }
+
+    /// Probes the given list of DNS servers and returns `true` as soon as one responds to a UDP DNS query.
+    public func isAnyServerReachable(
+        servers: [String],
+        timeout: Duration = .milliseconds(1500)
+    ) async -> Bool {
+        guard !servers.isEmpty else { return true }
+        let targets = Array(servers.prefix(4))
+        return await withTaskGroup(of: Bool.self) { group in
+            for server in targets {
+                group.addTask {
+                    await self.measureLatency(serverIP: server, timeout: timeout) != nil
+                }
+            }
+            for await reachable in group {
+                if reachable {
+                    group.cancelAll()
+                    return true
+                }
+            }
+            return false
+        }
+    }
+
     public func benchmark(profiles: [DNSProfile]) async -> [UUID: LatencyResult] {
         await withTaskGroup(of: LatencyResult.self) { group in
             for profile in profiles {
-                guard let targetIP = profile.ipv4Servers.first ?? profile.ipv6Servers.first else {
+                guard !profile.ipv4Servers.isEmpty || !profile.ipv6Servers.isEmpty else {
                     continue
                 }
                 let profileID = profile.id
+                let v4 = profile.ipv4Servers
+                let v6 = profile.ipv6Servers
                 group.addTask {
-                    let ms = await self.measureLatency(serverIP: targetIP)
-                    return LatencyResult(profileID: profileID, milliseconds: ms, failed: ms == nil)
+                    if let measured = await self.measureProfileLatency(ipv4Servers: v4, ipv6Servers: v6) {
+                        return LatencyResult(
+                            profileID: profileID,
+                            milliseconds: measured.milliseconds,
+                            failed: false,
+                            usedIPv6: measured.usedIPv6
+                        )
+                    }
+                    return LatencyResult(profileID: profileID, milliseconds: nil, failed: true, usedIPv6: false)
                 }
             }
 
