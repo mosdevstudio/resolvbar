@@ -1,0 +1,18 @@
+# SwiftPM & Xcode
+.build/
+.swiftpm/
+*.xcodeproj/xcuserdata/
+*.xcworkspace/xcuserdata/
+DerivedData/
+
+# Build outputs
+build/
+*.dmg
+*.sha256
+Resources/AppIcon.icns
+
+# macOS
+.DS_Store
+
+# Agent scratch
+.superpowers/
