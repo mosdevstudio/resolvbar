@@ -2,6 +2,12 @@
 
 All notable changes to ResolvBar are documented in this file.
 
+## [1.0.1] - 2026-12-30
+
+### Fixed
+- **Wake-from-sleep pause reconciliation**: observes `NSWorkspace.didWakeNotification` so an active captive portal pause immediately resumes (or reschedules for the exact remaining wall-clock time) after waking your Mac from sleep.
+- **Deterministic CI Thread Sanitizer tests**: replaced fixed sleep waits in pause-timer tests with deadline polling to eliminate timing flakes on shared CI runners.
+
 ## [1.0.0] - 2026-12-30
 
 ### Added

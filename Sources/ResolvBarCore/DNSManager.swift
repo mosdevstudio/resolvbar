@@ -1,7 +1,8 @@
-import ResolvBarHelperShared
+import AppKit
 import Foundation
 import Observation
 import OSLog
+import ResolvBarHelperShared
 import ServiceManagement
 
 @MainActor
@@ -37,6 +38,7 @@ public final class DNSManager {
     private let effectiveDNSReader: @Sendable (String) -> DNSSnapshot
     private let latencyTester: DNSLatencyTester
     private var networkMonitor: NetworkMonitor?
+    private var wakeObserver: (any NSObjectProtocol)?
     private var pauseTask: Task<Void, Never>?
     private var toastTask: Task<Void, Never>?
 
@@ -76,6 +78,16 @@ public final class DNSManager {
             }
             monitor.start()
             self.networkMonitor = monitor
+
+            self.wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
+                forName: NSWorkspace.didWakeNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                Task { @MainActor [weak self] in
+                    await self?.reconcilePauseAfterWake()
+                }
+            }
         }
     }
 
@@ -462,6 +474,17 @@ public final class DNSManager {
         )
     }
 
+    public func reconcilePauseAfterWake() async {
+        guard case .paused(_, _, _, let resumeAt) = pauseState else { return }
+        let remaining = resumeAt.timeIntervalSinceNow
+        if remaining <= 0 {
+            cancelPauseTimer()
+            await handlePauseTimerExpired()
+        } else {
+            schedulePauseResume(after: remaining)
+        }
+    }
+
     private func schedulePauseResume(after seconds: TimeInterval) {
         cancelPauseTimer()
         pauseTask = Task { [weak self] in
@@ -697,6 +720,10 @@ public final class DNSManager {
     public func handleApplicationWillTerminate() async {
         cancelPauseTimer()
         networkMonitor?.stop()
+        if let wakeObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(wakeObserver)
+            self.wakeObserver = nil
+        }
         if settings.restoreOriginalDNSOnQuit {
             await restoreAllOriginalBackups()
         }

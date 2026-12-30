@@ -120,7 +120,7 @@ open build/ResolvBar.app
 
 ResolvBar collects **zero telemetry**. All settings, custom profiles, and original DNS backups stay locally in `~/Library/Application Support/ResolvBar/` with `0600` permissions. Outbound network packets are only sent when you explicitly click **Speed** (minimal UDP DNS queries to the resolvers in your profile list).
 
-## Related Projects
+## Related Project
 
 - [**glinford/dns-easy-switcher**](https://github.com/glinford/dns-easy-switcher) — an earlier macOS menu bar DNS switcher (MIT License).
 

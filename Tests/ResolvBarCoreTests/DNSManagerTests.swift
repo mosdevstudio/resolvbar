@@ -131,6 +131,16 @@ struct DNSManagerTests {
         #expect(backupStore.backup(for: "SVC-WIFI") == nil)
     }
 
+    private func waitUntil(
+        timeout: Duration = .seconds(3),
+        condition: @MainActor () -> Bool
+    ) async throws {
+        let deadline = ContinuousClock.now.advanced(by: timeout)
+        while !condition() && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(15))
+        }
+    }
+
     @Test func pauseExpiryHandlesExpiredAuthorizationGracefully() async throws {
         let (manager, backend, _, dir) = try await makeFixture(initialDNS: DNSSnapshot())
         defer { try? FileManager.default.removeItem(at: dir) }
@@ -142,7 +152,10 @@ struct DNSManagerTests {
         await manager.pauseForCaptivePortal(durationSeconds: 0.05)
         #expect(manager.pauseState.isPausedOrPending)
 
-        try await Task.sleep(for: .milliseconds(150))
+        try await waitUntil {
+            if case .resumePendingAuth = manager.pauseState { return true }
+            return false
+        }
 
         // Must transition to resumePendingAuth rather than throwing
         if case .resumePendingAuth(_, let profileID, _) = manager.pauseState {
@@ -207,7 +220,7 @@ struct DNSManagerTests {
         await backend.setNextApplyError(.serviceNotFound("SVC-WIFI"))
 
         await manager.pauseForCaptivePortal(durationSeconds: 0.05)
-        try await Task.sleep(for: .milliseconds(150))
+        try await waitUntil { manager.pauseState == .inactive }
 
         // Finding #5: serviceNotFound clears pause cleanly instead of looping in resumePendingAuth
         #expect(manager.pauseState == .inactive)
@@ -216,7 +229,10 @@ struct DNSManagerTests {
         await manager.selectProfile(cloudflare)
         await backend.setFailSilentApplyWithExpired(true)
         await manager.pauseForCaptivePortal(durationSeconds: 0.05)
-        try await Task.sleep(for: .milliseconds(150))
+        try await waitUntil {
+            if case .resumePendingAuth = manager.pauseState { return true }
+            return false
+        }
         if case .resumePendingAuth = manager.pauseState {
             manager.dismissPendingPause()
             #expect(manager.pauseState == .inactive)
@@ -328,7 +344,10 @@ struct DNSManagerTests {
         await manager.selectProfile(cloudflare)
         await backend.setNextApplyError(.helperUnavailable("restarting"))
         await manager.pauseForCaptivePortal(durationSeconds: 0.05)
-        try await Task.sleep(for: .milliseconds(150))
+        try await waitUntil {
+            if case .resumePendingAuth = manager.pauseState { return true }
+            return false
+        }
 
         // Transient helperUnavailable must preserve resumePendingAuth rather than dropping snapshot
         if case .resumePendingAuth = manager.pauseState {
