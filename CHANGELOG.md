@@ -2,6 +2,11 @@
 
 All notable changes to Resolvbar are documented in this file.
 
+## [1.2.1] - 2027-01-02
+
+### Fixed
+- **Launch at Login icon & app name in System Settings**: added `AssociatedBundleIdentifiers` (`com.resolvbar.app`) to the user `LaunchAgent` fallback plist so macOS Login Items displays the Resolvbar app icon and bundle name instead of a generic document icon.
+
 ## [1.2.0] - 2026-12-30
 
 ### Added

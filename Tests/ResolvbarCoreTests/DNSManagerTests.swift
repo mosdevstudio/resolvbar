@@ -517,6 +517,7 @@ struct UpdateCheckerTests {
         let dict = try #require(PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any])
         #expect(dict["RunAtLoad"] as? Bool == true)
         #expect(dict["ProgramArguments"] as? [String] == ["/usr/bin/true"])
+        #expect(dict["AssociatedBundleIdentifiers"] as? [String] == [ResolvbarConstants.appBundleID])
 
         try LaunchAtLoginManager.setEnabled(false, agentURL: plistURL)
         #expect(!FileManager.default.fileExists(atPath: plistURL.path))

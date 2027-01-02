@@ -1,4 +1,5 @@
 import Foundation
+import ResolvbarHelperShared
 import ServiceManagement
 
 /// Manages "Launch at Login" cleanly:
@@ -54,6 +55,7 @@ public enum LaunchAtLoginManager {
 
             let plist: [String: Any] = [
                 "Label": agentLabel,
+                "AssociatedBundleIdentifiers": [ResolvbarConstants.appBundleID],
                 "ProgramArguments": [execPath],
                 "RunAtLoad": true,
                 "KeepAlive": false,
